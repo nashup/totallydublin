@@ -1,0 +1,15 @@
+packages:
+  "@react-google-maps/api": "Required for Google Maps integration and markers"
+  "framer-motion": "Required for premium layout transitions and segmented controls"
+  "date-fns": "Required for formatting transit and event times"
+  "clsx": "Utility for conditional class names"
+  "tailwind-merge": "Utility for merging tailwind classes"
+
+images:
+  - path: "artifacts/totally-dublin/public/images/logo.png"
+    description: "Minimalist premium app logo for 'Totally Dublin', featuring a geometric neon glowing shamrock or abstract city skyline on a deep dark void background"
+    aspect_ratio: "1:1"
+
+notes:
+  - Google Maps API key is provided dynamically by the backend via /api/config.
+  - Using dark mode modern aesthetics with glassmorphism for panels.

@@ -1,22 +1,30 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Totally Dublin API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: config
+    description: App configuration
+  - name: weather
+    description: Dublin weather
+  - name: transport
+    description: Dublin public transport
+  - name: events
+    description: Dublin events
+  - name: traffic
+    description: Dublin traffic
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +32,116 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /config:
+    get:
+      operationId: getConfig
+      tags: [config]
+      summary: Get public app configuration including Google Maps API key
+      responses:
+        "200":
+          description: Configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppConfig"
+
+  /weather:
+    get:
+      operationId: getWeather
+      tags: [weather]
+      summary: Get current weather and forecast for Dublin
+      responses:
+        "200":
+          description: Weather data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeatherResponse"
+
+  /transport/bus:
+    get:
+      operationId: getBusArrivals
+      tags: [transport]
+      summary: Get real-time Dublin Bus arrivals
+      parameters:
+        - name: stopId
+          in: query
+          schema:
+            type: string
+          description: Bus stop ID (e.g. 747)
+      responses:
+        "200":
+          description: Bus arrival data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusResponse"
+
+  /transport/luas:
+    get:
+      operationId: getLuasForecasts
+      tags: [transport]
+      summary: Get Luas real-time forecasts
+      parameters:
+        - name: stop
+          in: query
+          schema:
+            type: string
+          description: Luas stop abbreviation (e.g. brd, sti, heu)
+      responses:
+        "200":
+          description: Luas forecast data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LuasResponse"
+
+  /transport/dart:
+    get:
+      operationId: getDartArrivals
+      tags: [transport]
+      summary: Get DART and Irish Rail real-time arrivals
+      parameters:
+        - name: station
+          in: query
+          schema:
+            type: string
+          description: Station name (e.g. Dublin Connolly)
+      responses:
+        "200":
+          description: DART arrival data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DartResponse"
+
+  /events:
+    get:
+      operationId: getEvents
+      tags: [events]
+      summary: Get upcoming events in Dublin
+      responses:
+        "200":
+          description: Events data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventsResponse"
+
+  /traffic:
+    get:
+      operationId: getTrafficIncidents
+      tags: [traffic]
+      summary: Get traffic disruptions and incidents in Dublin
+      responses:
+        "200":
+          description: Traffic incident data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrafficResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +149,263 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    AppConfig:
+      type: object
+      properties:
+        googleMapsApiKey:
+          type: string
+      required: [googleMapsApiKey]
+
+    WeatherCurrent:
+      type: object
+      properties:
+        temperature:
+          type: number
+        feelsLike:
+          type: number
+        humidity:
+          type: number
+        windSpeed:
+          type: number
+        windDirection:
+          type: number
+        description:
+          type: string
+        icon:
+          type: string
+        visibility:
+          type: number
+        pressure:
+          type: number
+        sunrise:
+          type: string
+        sunset:
+          type: string
+      required: [temperature, feelsLike, humidity, windSpeed, windDirection, description, icon, visibility, pressure, sunrise, sunset]
+
+    WeatherForecastItem:
+      type: object
+      properties:
+        time:
+          type: string
+        temperature:
+          type: number
+        feelsLike:
+          type: number
+        description:
+          type: string
+        icon:
+          type: string
+        precipitation:
+          type: number
+        windSpeed:
+          type: number
+      required: [time, temperature, feelsLike, description, icon, precipitation, windSpeed]
+
+    WeatherResponse:
+      type: object
+      properties:
+        current:
+          $ref: "#/components/schemas/WeatherCurrent"
+        forecast:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeatherForecastItem"
+      required: [current, forecast]
+
+    BusArrival:
+      type: object
+      properties:
+        route:
+          type: string
+        destination:
+          type: string
+        dueInMinutes:
+          type: number
+        operator:
+          type: string
+      required: [route, destination, dueInMinutes, operator]
+
+    BusStop:
+      type: object
+      properties:
+        stopId:
+          type: string
+        stopName:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        arrivals:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusArrival"
+      required: [stopId, stopName, lat, lng, arrivals]
+
+    BusResponse:
+      type: object
+      properties:
+        stops:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusStop"
+      required: [stops]
+
+    LuasForecast:
+      type: object
+      properties:
+        direction:
+          type: string
+        destination:
+          type: string
+        dueInMinutes:
+          type: number
+      required: [direction, destination, dueInMinutes]
+
+    LuasStation:
+      type: object
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        line:
+          type: string
+          enum: [red, green]
+        lat:
+          type: number
+        lng:
+          type: number
+        forecasts:
+          type: array
+          items:
+            $ref: "#/components/schemas/LuasForecast"
+      required: [name, code, line, lat, lng, forecasts]
+
+    LuasResponse:
+      type: object
+      properties:
+        stations:
+          type: array
+          items:
+            $ref: "#/components/schemas/LuasStation"
+      required: [stations]
+
+    DartTrain:
+      type: object
+      properties:
+        trainCode:
+          type: string
+        destination:
+          type: string
+        origin:
+          type: string
+        dueInMinutes:
+          type: number
+        status:
+          type: string
+      required: [trainCode, destination, origin, dueInMinutes, status]
+
+    DartStation:
+      type: object
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        trains:
+          type: array
+          items:
+            $ref: "#/components/schemas/DartTrain"
+      required: [name, code, lat, lng, trains]
+
+    DartResponse:
+      type: object
+      properties:
+        stations:
+          type: array
+          items:
+            $ref: "#/components/schemas/DartStation"
+      required: [stations]
+
+    Event:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        venue:
+          type: string
+        address:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        date:
+          type: string
+        time:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+        url:
+          type: string
+        price:
+          type: string
+      required: [id, name, venue, address, lat, lng, date, time, category, description]
+
+    EventsResponse:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/Event"
+      required: [events]
+
+    TrafficIncident:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        location:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        severity:
+          type: string
+          enum: [low, medium, high]
+        startTime:
+          type: string
+        expectedClearance:
+          type: string
+      required: [id, type, description, location, lat, lng, severity, startTime]
+
+    TrafficResponse:
+      type: object
+      properties:
+        incidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrafficIncident"
+        lastUpdated:
+          type: string
+      required: [incidents, lastUpdated]
