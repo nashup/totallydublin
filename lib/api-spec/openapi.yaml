@@ -129,6 +129,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventsResponse"
 
+  /transport/vehicles:
+    get:
+      operationId: getLiveVehicles
+      tags: [transport]
+      summary: Get live NTA vehicle positions (buses, trams, trains) across Dublin
+      responses:
+        "200":
+          description: Vehicle positions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehiclesResponse"
+
   /traffic:
     get:
       operationId: getTrafficIncidents
@@ -398,6 +411,34 @@ components:
         expectedClearance:
           type: string
       required: [id, type, description, location, lat, lng, severity, startTime]
+
+    LiveVehicle:
+      type: object
+      properties:
+        id:
+          type: string
+        routeId:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        bearing:
+          type: number
+        speed:
+          type: number
+      required: [id, routeId, lat, lng]
+
+    VehiclesResponse:
+      type: object
+      properties:
+        vehicles:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveVehicle"
+        lastUpdated:
+          type: string
+      required: [vehicles, lastUpdated]
 
     TrafficResponse:
       type: object

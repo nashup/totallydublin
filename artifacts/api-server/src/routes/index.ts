@@ -3,6 +3,7 @@ import healthRouter from "./health";
 import configRouter from "./config";
 import weatherRouter from "./weather";
 import transportRouter from "./transport";
+import vehiclesRouter from "./vehicles";
 import eventsRouter from "./events";
 import trafficRouter from "./traffic";
 
@@ -12,6 +13,7 @@ router.use(healthRouter);
 router.use(configRouter);
 router.use(weatherRouter);
 router.use(transportRouter);
+router.use(vehiclesRouter);
 router.use(eventsRouter);
 router.use(trafficRouter);
 

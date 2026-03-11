@@ -160,6 +160,23 @@ export const GetEventsResponse = zod.object({
 });
 
 /**
+ * @summary Get live NTA vehicle positions (buses, trams, trains) across Dublin
+ */
+export const GetLiveVehiclesResponse = zod.object({
+  vehicles: zod.array(
+    zod.object({
+      id: zod.string(),
+      routeId: zod.string(),
+      lat: zod.number(),
+      lng: zod.number(),
+      bearing: zod.number().optional(),
+      speed: zod.number().optional(),
+    }),
+  ),
+  lastUpdated: zod.string(),
+});
+
+/**
  * @summary Get traffic disruptions and incidents in Dublin
  */
 export const GetTrafficIncidentsResponse = zod.object({

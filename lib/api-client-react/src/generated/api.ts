@@ -24,6 +24,7 @@ import type {
   HealthStatus,
   LuasResponse,
   TrafficResponse,
+  VehiclesResponse,
   WeatherResponse,
 } from "./api.schemas";
 
@@ -595,6 +596,81 @@ export function useGetEvents<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetEventsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get live NTA vehicle positions (buses, trams, trains) across Dublin
+ */
+export const getGetLiveVehiclesUrl = () => {
+  return `/api/transport/vehicles`;
+};
+
+export const getLiveVehicles = async (
+  options?: RequestInit,
+): Promise<VehiclesResponse> => {
+  return customFetch<VehiclesResponse>(getGetLiveVehiclesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLiveVehiclesQueryKey = () => {
+  return [`/api/transport/vehicles`] as const;
+};
+
+export const getGetLiveVehiclesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLiveVehicles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLiveVehicles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLiveVehiclesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLiveVehicles>>> = ({
+    signal,
+  }) => getLiveVehicles({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLiveVehicles>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLiveVehiclesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLiveVehicles>>
+>;
+export type GetLiveVehiclesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get live NTA vehicle positions (buses, trams, trains) across Dublin
+ */
+
+export function useGetLiveVehicles<
+  TData = Awaited<ReturnType<typeof getLiveVehicles>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLiveVehicles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLiveVehiclesQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

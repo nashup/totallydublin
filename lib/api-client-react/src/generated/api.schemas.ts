@@ -149,6 +149,20 @@ export interface TrafficIncident {
   expectedClearance?: string;
 }
 
+export interface LiveVehicle {
+  id: string;
+  routeId: string;
+  lat: number;
+  lng: number;
+  bearing?: number;
+  speed?: number;
+}
+
+export interface VehiclesResponse {
+  vehicles: LiveVehicle[];
+  lastUpdated: string;
+}
+
 export interface TrafficResponse {
   incidents: TrafficIncident[];
   lastUpdated: string;
