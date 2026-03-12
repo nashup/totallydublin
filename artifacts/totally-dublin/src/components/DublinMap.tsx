@@ -17,6 +17,7 @@ interface DublinMapProps {
 
 const mapContainerStyle = { width: "100%", height: "100%" };
 const center = { lat: 53.3498, lng: -6.2603 };
+const LIBRARIES: ("places")[] = ["places"];
 const mapOptions = {
   styles: mapDarkStyle,
   disableDefaultUI: true,
@@ -37,6 +38,7 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
     googleMapsApiKey: apiKey,
+    libraries: LIBRARIES,
   });
 
   const [, setMap] = useState<google.maps.Map | null>(null);

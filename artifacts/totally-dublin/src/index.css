@@ -106,3 +106,35 @@
 .glass-panel {
   @apply bg-card/80 backdrop-blur-xl border border-white/5 shadow-2xl;
 }
+
+/* Google Places Autocomplete dark theme */
+.pac-container {
+  background-color: hsl(222 47% 11%);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  font-family: inherit;
+  margin-top: 4px;
+}
+.pac-item {
+  color: hsl(210 40% 85%);
+  border-color: rgba(255,255,255,0.06);
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.pac-item:hover,
+.pac-item-selected {
+  background-color: rgba(255,255,255,0.06);
+}
+.pac-item-query {
+  color: hsl(210 40% 96%);
+  font-size: 13px;
+}
+.pac-matched {
+  color: hsl(217 91% 70%);
+  font-weight: 600;
+}
+.pac-icon {
+  filter: invert(0.7);
+}

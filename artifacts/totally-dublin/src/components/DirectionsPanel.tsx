@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { Navigation, X, Car, Bike, Footprints, Train, ArrowUpDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +79,7 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
   const [selectedItin, setSelectedItin] = useState(0);
   const [ntaUnavailable, setNtaUnavailable] = useState(false);
   const fromRef = useRef<HTMLInputElement>(null);
+  const toRef = useRef<HTMLInputElement>(null);
 
   const clearResults = useCallback(() => {
     setGoogleResult(null);
@@ -87,6 +88,43 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
     setNtaUnavailable(false);
     onGoogleRoute(null);
   }, [onGoogleRoute]);
+
+  useEffect(() => {
+    if (!open) return;
+    const fromEl = fromRef.current;
+    const toEl = toRef.current;
+    if (!fromEl || !toEl || !window.google?.maps?.places) return;
+
+    const dublinBounds = new window.google.maps.LatLngBounds(
+      { lat: 53.18, lng: -6.60 },
+      { lat: 53.58, lng: -5.95 },
+    );
+    const opts: google.maps.places.AutocompleteOptions = {
+      componentRestrictions: { country: "ie" },
+      bounds: dublinBounds,
+      strictBounds: false,
+      fields: ["formatted_address", "name", "geometry"],
+    };
+
+    const fromAC = new window.google.maps.places.Autocomplete(fromEl, opts);
+    const toAC = new window.google.maps.places.Autocomplete(toEl, opts);
+
+    const fl = fromAC.addListener("place_changed", () => {
+      const p = fromAC.getPlace();
+      const addr = p.formatted_address ?? p.name ?? "";
+      if (addr) { setFrom(addr); clearResults(); }
+    });
+    const tl = toAC.addListener("place_changed", () => {
+      const p = toAC.getPlace();
+      const addr = p.formatted_address ?? p.name ?? "";
+      if (addr) { setTo(addr); clearResults(); }
+    });
+
+    return () => {
+      window.google.maps.event.removeListener(fl);
+      window.google.maps.event.removeListener(tl);
+    };
+  }, [open, clearResults]);
 
   const geocode = useCallback((address: string): Promise<{ lat: number; lng: number }> => {
     return new Promise((resolve, reject) => {
@@ -245,6 +283,7 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
           <div className="relative flex-1">
             <div className="w-2.5 h-2.5 rounded-full bg-red-400 absolute left-3 top-1/2 -translate-y-1/2 z-10 shadow-sm" />
             <input
+              ref={toRef}
               type="text"
               placeholder="To — e.g. Trinity College"
               value={to}
