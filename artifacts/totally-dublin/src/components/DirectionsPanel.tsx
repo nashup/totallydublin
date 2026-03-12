@@ -68,7 +68,7 @@ function modeColor(mode: string): string {
 }
 
 export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [mode, setMode] = useState<TravelMode>("DRIVING");
