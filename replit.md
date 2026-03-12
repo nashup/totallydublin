@@ -106,7 +106,7 @@ Mobile-first app-style Dublin city dashboard. Uses React + Vite + Tailwind CSS w
 **UI Architecture:**
 - `MobileShell` — max-430px centered container with `BottomNav` (Home, Search, Map, Events, More)
 - `SplashScreen` — branded loading screen shown for 2.5s on first load
-- `HomeScreen` — location-aware dashboard with live API cards: Weather Impact (contextual travel tips), Nearest Transport (bus/LUAS/DART sorted by GPS distance), Traffic Near You (TomTom incidents within 5 km), Live Buses Nearby (NTA vehicles within 1 km), Nearby Parking (static spots ranked by GPS distance)
+- `HomeScreen` — location-aware dashboard with weather-driven layout (Rain/Sunny/Neutral modes reorder cards), My Commute strip (up to 3 saved routes with reliability indicators and taxi fare comparison), ghost bus badges on departures, live API cards: Weather Impact (contextual travel tips + weather mode banner), Nearest Transport (bus/LUAS/DART with taxi fare estimates), Traffic Near You (TomTom incidents within 5 km), Live Buses Nearby (NTA vehicles within 1 km), Nearby Parking (static spots ranked by GPS distance), Cycling suggestion card (sunny mode only)
 - `EventsPage` — `/events` route with searchable, filterable event listing (date: Today/This Week/This Month/All, category filter, sort by distance, expand for description)
 - `CommuteAdvisor` — `/commute-advisor` route with Places Autocomplete + My Location geolocation input
 - `CommuteResults` — `/commute-advisor/results` route with route details, transport conditions, weather impact
@@ -118,6 +118,8 @@ Mobile-first app-style Dublin city dashboard. Uses React + Vite + Tailwind CSS w
 - `src/context/GoogleMapsProvider.tsx` — singleton Google Maps API loader; prevents "Loader called with different options" crash
 
 **Key files:**
+- `src/lib/taxiFare.ts` — NTA regulated taxi fare estimator (day/night tariff based on distance + time)
+- `src/components/MyCommuteStrip.tsx` — collapsible My Commute section with up to 3 saved routes, reliability indicators, ghost bus warnings, and taxi fare comparisons (persisted in localStorage)
 - `src/App.tsx` — routing with wouter, LocationProvider + GoogleMapsProvider wrapping
 - `src/components/MobileShell.tsx` — mobile container + bottom nav
 - `src/components/BottomNav.tsx` — sticky bottom nav (Home, Search, Map, Events, More)

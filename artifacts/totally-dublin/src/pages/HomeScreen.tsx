@@ -5,6 +5,7 @@ import {
   useGetDartArrivals,
   useGetTrafficIncidents,
   useGetLiveVehicles,
+  useGetTransportAlerts,
 } from "@workspace/api-client-react";
 import { format } from "date-fns";
 import {
@@ -24,13 +25,17 @@ import {
   Thermometer,
   LocateFixed,
   Loader2,
+  Ghost,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useUserLocation, distKm, fmtDist } from "@/context/LocationContext";
 import { cn } from "@/lib/utils";
+import { formatTaxiFare } from "@/lib/taxiFare";
+import MyCommuteStrip from "@/components/MyCommuteStrip";
 
-// Dublin fallback if GPS denied
 const DUBLIN_CENTER = { lat: 53.3498, lng: -6.2603 };
+
+type WeatherMode = "rain" | "sunny" | "neutral";
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -43,8 +48,51 @@ function CardSkeleton() {
   return <div className="bg-white/60 rounded-2xl h-24 animate-pulse" />;
 }
 
-// ─── Weather Impact Card ───────────────────────────────────────────────────
-function WeatherImpactCard() {
+function useWeatherMode(): { mode: WeatherMode; weather: ReturnType<typeof useGetWeather> } {
+  const weatherQuery = useGetWeather();
+  const { data: weather } = weatherQuery;
+
+  if (!weather) return { mode: "neutral", weather: weatherQuery };
+
+  const desc = weather.current.description?.toLowerCase() ?? "";
+  const wind = weather.current.windSpeed;
+
+  if (desc.includes("rain") || desc.includes("shower") || desc.includes("drizzle")) {
+    return { mode: "rain", weather: weatherQuery };
+  }
+  if (
+    weather.current.temperature >= 15 &&
+    !desc.includes("cloud") &&
+    !desc.includes("overcast") &&
+    wind <= 8
+  ) {
+    return { mode: "sunny", weather: weatherQuery };
+  }
+  return { mode: "neutral", weather: weatherQuery };
+}
+
+function getWeatherTip(mode: WeatherMode, weather: ReturnType<typeof useGetWeather>["data"]) {
+  if (!weather) return { text: "Loading…", icon: Cloud, color: "bg-slate-100 text-slate-600" };
+
+  const temp = Math.round(weather.current.temperature);
+  const wind = weather.current.windSpeed;
+
+  if (mode === "rain") {
+    return { text: "Rain – take LUAS or bus", icon: Umbrella, color: "bg-blue-100 text-blue-700" };
+  }
+  if (wind > 12) {
+    return { text: "Strong winds – bus recommended", icon: Wind, color: "bg-amber-100 text-amber-700" };
+  }
+  if (mode === "sunny") {
+    return { text: "Great day to cycle or walk!", icon: Bike, color: "bg-emerald-100 text-emerald-700" };
+  }
+  if (temp < 4) {
+    return { text: "Icy risk – allow extra time", icon: Thermometer, color: "bg-indigo-100 text-indigo-700" };
+  }
+  return { text: "Conditions are fine", icon: Cloud, color: "bg-slate-100 text-slate-600" };
+}
+
+function WeatherImpactCard({ mode }: { mode: WeatherMode }) {
   const { data: weather, isLoading } = useGetWeather();
 
   if (isLoading || !weather) return <CardSkeleton />;
@@ -52,20 +100,8 @@ function WeatherImpactCard() {
   const { current } = weather;
   const temp = Math.round(current.temperature);
   const wind = current.windSpeed;
-  const desc = current.description?.toLowerCase() ?? "";
 
-  let tip: { text: string; icon: typeof Bike; color: string };
-  if (desc.includes("rain") || desc.includes("shower") || desc.includes("drizzle")) {
-    tip = { text: "Rain – take LUAS or bus", icon: Umbrella, color: "bg-blue-100 text-blue-700" };
-  } else if (wind > 12) {
-    tip = { text: "Strong winds – bus recommended", icon: Wind, color: "bg-amber-100 text-amber-700" };
-  } else if (temp >= 15 && !desc.includes("cloud")) {
-    tip = { text: "Great day to cycle!", icon: Bike, color: "bg-emerald-100 text-emerald-700" };
-  } else if (temp < 4) {
-    tip = { text: "Icy risk – allow extra time", icon: Thermometer, color: "bg-indigo-100 text-indigo-700" };
-  } else {
-    tip = { text: "Conditions are fine", icon: Cloud, color: "bg-slate-100 text-slate-600" };
-  }
+  const tip = getWeatherTip(mode, weather);
   const TipIcon = tip.icon;
 
   return (
@@ -99,12 +135,54 @@ function WeatherImpactCard() {
           {tip.text}
         </span>
       </div>
+
+      {mode === "sunny" && (
+        <div className="mt-3 flex items-center gap-2 bg-emerald-50 rounded-lg px-3 py-2">
+          <Bike className="w-4 h-4 text-emerald-600" />
+          <p className="text-[11px] text-emerald-700 font-medium">
+            Perfect weather for cycling or walking — Dublin Bikes stations nearby
+          </p>
+        </div>
+      )}
+      {mode === "rain" && (
+        <div className="mt-3 flex items-center gap-2 bg-blue-50 rounded-lg px-3 py-2">
+          <Umbrella className="w-4 h-4 text-blue-600" />
+          <p className="text-[11px] text-blue-700 font-medium">
+            Covered transport recommended — LUAS & bus prioritised below
+          </p>
+        </div>
+      )}
     </div>
   );
 }
 
-// ─── Transport Reliability Card ────────────────────────────────────────────
-function TransportReliabilityCard() {
+function GhostBusBadge({ routeId, stopId }: { routeId: string; stopId?: string }) {
+  const { data: alertsData } = useGetTransportAlerts({ query: { refetchInterval: 60000 } });
+
+  if (!alertsData) return null;
+
+  const alerts = alertsData.alerts ?? [];
+  const hasServiceAlert = alerts.some(
+    (a) =>
+      a.informedEntities.some(
+        (e) =>
+          (e.routeId === routeId || e.routeId === "ALL") &&
+          (!stopId || !e.stopId || e.stopId === stopId)
+      ) &&
+      (a.effect === "NO_SERVICE" || a.effect === "MODIFIED_SERVICE")
+  );
+
+  if (!hasServiceAlert) return null;
+
+  return (
+    <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600">
+      <Ghost className="w-2.5 h-2.5" />
+      Low reliability
+    </span>
+  );
+}
+
+function TransportReliabilityCard({ mode }: { mode: WeatherMode }) {
   const { location } = useUserLocation();
   const userLat = location?.lat ?? DUBLIN_CENTER.lat;
   const userLng = location?.lng ?? DUBLIN_CENTER.lng;
@@ -113,17 +191,14 @@ function TransportReliabilityCard() {
   const { data: luasData } = useGetLuasForecasts({}, { query: { refetchInterval: 30000 } });
   const { data: dartData } = useGetDartArrivals({}, { query: { refetchInterval: 30000 } });
 
-  // Find nearest bus stop to user
   const nearestStop = busData?.stops
     ?.map((s) => ({ ...s, dist: distKm(userLat, userLng, s.lat, s.lng) }))
     .sort((a, b) => a.dist - b.dist)[0];
 
-  // Find nearest LUAS station
   const nearestLuas = luasData?.stations
     ?.map((s) => ({ ...s, dist: distKm(userLat, userLng, s.lat, s.lng) }))
     .sort((a, b) => a.dist - b.dist)[0];
 
-  // Find nearest DART station
   const nearestDart = dartData?.stations
     ?.map((s) => ({ ...s, dist: distKm(userLat, userLng, s.lat, s.lng) }))
     .sort((a, b) => a.dist - b.dist)[0];
@@ -131,6 +206,109 @@ function TransportReliabilityCard() {
   const busArrival = nearestStop?.arrivals?.[0];
   const luasArrival = nearestLuas?.forecasts?.[0];
   const dartArrival = nearestDart?.trains?.[0];
+
+  const busDistKm = nearestStop ? nearestStop.dist + 2 : 0;
+  const luasDistKm = nearestLuas ? nearestLuas.dist + 5 : 0;
+  const dartDistKm = nearestDart ? nearestDart.dist + 8 : 0;
+
+  type TransportItem = {
+    key: string;
+    mode: "bus" | "luas" | "dart";
+    covered: boolean;
+    element: JSX.Element;
+  };
+
+  const items: TransportItem[] = [];
+
+  if (nearestStop && busArrival) {
+    items.push({
+      key: "bus",
+      mode: "bus",
+      covered: true,
+      element: (
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-yellow-100 flex items-center justify-center shrink-0">
+            <Bus className="w-4 h-4 text-yellow-700" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-slate-700 truncate">{nearestStop.stopName}</p>
+              <GhostBusBadge routeId={busArrival.route} stopId={nearestStop.stopId} />
+            </div>
+            <p className="text-[10px] text-slate-400">
+              {fmtDist(nearestStop.dist)} away · Taxi est. {formatTaxiFare(busDistKm)}
+            </p>
+          </div>
+          <div className="text-right">
+            <span className="font-bold text-slate-800 text-sm">{busArrival.route}</span>
+            <p className="text-[10px] text-slate-400">
+              {busArrival.dueInMinutes === 0 ? "Due now" : `${busArrival.dueInMinutes} min`}
+            </p>
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  if (nearestLuas && luasArrival) {
+    items.push({
+      key: "luas",
+      mode: "luas",
+      covered: true,
+      element: (
+        <div className="flex items-center gap-3">
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
+            nearestLuas.line === "green" ? "bg-emerald-100" : "bg-red-100"
+          )}>
+            <Train className={cn("w-4 h-4", nearestLuas.line === "green" ? "text-emerald-700" : "text-red-700")} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-slate-700 truncate">LUAS {nearestLuas.name}</p>
+            <p className="text-[10px] text-slate-400">
+              {fmtDist(nearestLuas.dist)} away · Taxi est. {formatTaxiFare(luasDistKm)}
+            </p>
+          </div>
+          <div className="text-right">
+            <span className="font-bold text-slate-800 text-sm capitalize">{nearestLuas.line}</span>
+            <p className="text-[10px] text-slate-400">
+              {luasArrival.dueInMinutes === 0 ? "Due now" : `${luasArrival.dueInMinutes} min`}
+            </p>
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  if (nearestDart && dartArrival) {
+    items.push({
+      key: "dart",
+      mode: "dart",
+      covered: true,
+      element: (
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-teal-100 flex items-center justify-center shrink-0">
+            <Zap className="w-4 h-4 text-teal-700" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-slate-700 truncate">DART {nearestDart.name}</p>
+            <p className="text-[10px] text-slate-400">
+              {fmtDist(nearestDart.dist)} away · Taxi est. {formatTaxiFare(dartDistKm)}
+            </p>
+          </div>
+          <div className="text-right">
+            <span className="font-bold text-slate-800 text-sm truncate max-w-[80px] block">{dartArrival.destination}</span>
+            <p className="text-[10px] text-slate-400">
+              {dartArrival.dueInMinutes === 0 ? "Due now" : `${dartArrival.dueInMinutes} min`}
+            </p>
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  if (mode === "rain") {
+    items.sort((a, b) => (a.covered === b.covered ? 0 : a.covered ? -1 : 1));
+  }
 
   return (
     <div className="bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-white/50">
@@ -148,70 +326,14 @@ function TransportReliabilityCard() {
       </div>
 
       <div className="space-y-2">
-        {/* Bus */}
-        {nearestStop && busArrival && (
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-yellow-100 flex items-center justify-center shrink-0">
-              <Bus className="w-4 h-4 text-yellow-700" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-slate-700 truncate">{nearestStop.stopName}</p>
-              <p className="text-[10px] text-slate-400">{fmtDist(nearestStop.dist)} away</p>
-            </div>
-            <div className="text-right">
-              <span className="font-bold text-slate-800 text-sm">{busArrival.route}</span>
-              <p className="text-[10px] text-slate-400">
-                {busArrival.dueInMinutes === 0 ? "Due now" : `${busArrival.dueInMinutes} min`}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* LUAS */}
-        {nearestLuas && luasArrival && (
-          <div className="flex items-center gap-3">
-            <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
-              nearestLuas.line === "green" ? "bg-emerald-100" : "bg-red-100"
-            )}>
-              <Train className={cn("w-4 h-4", nearestLuas.line === "green" ? "text-emerald-700" : "text-red-700")} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-slate-700 truncate">LUAS {nearestLuas.name}</p>
-              <p className="text-[10px] text-slate-400">{fmtDist(nearestLuas.dist)} away</p>
-            </div>
-            <div className="text-right">
-              <span className="font-bold text-slate-800 text-sm capitalize">{nearestLuas.line}</span>
-              <p className="text-[10px] text-slate-400">
-                {luasArrival.dueInMinutes === 0 ? "Due now" : `${luasArrival.dueInMinutes} min`}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* DART */}
-        {nearestDart && dartArrival && (
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-teal-100 flex items-center justify-center shrink-0">
-              <Zap className="w-4 h-4 text-teal-700" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-slate-700 truncate">DART {nearestDart.name}</p>
-              <p className="text-[10px] text-slate-400">{fmtDist(nearestDart.dist)} away</p>
-            </div>
-            <div className="text-right">
-              <span className="font-bold text-slate-800 text-sm truncate max-w-[80px] block">{dartArrival.destination}</span>
-              <p className="text-[10px] text-slate-400">
-                {dartArrival.dueInMinutes === 0 ? "Due now" : `${dartArrival.dueInMinutes} min`}
-              </p>
-            </div>
-          </div>
-        )}
+        {items.map((item) => (
+          <div key={item.key}>{item.element}</div>
+        ))}
       </div>
     </div>
   );
 }
 
-// ─── Traffic Near You Card ─────────────────────────────────────────────────
 function TrafficNearYouCard() {
   const { location } = useUserLocation();
   const userLat = location?.lat ?? DUBLIN_CENTER.lat;
@@ -266,7 +388,6 @@ function TrafficNearYouCard() {
   );
 }
 
-// ─── Live Vehicles Near You ────────────────────────────────────────────────
 function LiveVehiclesCard() {
   const { location } = useUserLocation();
   const userLat = location?.lat ?? DUBLIN_CENTER.lat;
@@ -298,9 +419,12 @@ function LiveVehiclesCard() {
               🚌
             </div>
             <div className="flex-1">
-              <p className="text-xs font-semibold text-slate-700">
-                Route {v.routeId || "—"}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-slate-700">
+                  Route {v.routeId || "—"}
+                </p>
+                {v.routeId && <GhostBusBadge routeId={v.routeId} />}
+              </div>
               <p className="text-[10px] text-slate-400">{fmtDist(v.dist)} away</p>
             </div>
             {v.speed != null && (
@@ -313,7 +437,6 @@ function LiveVehiclesCard() {
   );
 }
 
-// ─── Nearby Parking Card ───────────────────────────────────────────────────
 const PARKING_SPOTS = [
   { name: "Drury St. Car Park", lat: 53.3405, lng: -6.2647, spaces: 875, rate: "€2/hr" },
   { name: "Jervis St. Car Park", lat: 53.3477, lng: -6.2719, spaces: 450, rate: "€2.50/hr" },
@@ -364,7 +487,32 @@ function NearbyParkingCard() {
   );
 }
 
-// ─── Location Banner ──────────────────────────────────────────────────────
+function CyclingSuggestionCard() {
+  return (
+    <div className="bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-white/50">
+      <div className="flex items-center gap-2 mb-2">
+        <Bike className="w-4 h-4 text-emerald-500" />
+        <h3 className="font-semibold text-sm text-slate-700">Cycling & Walking</h3>
+        <span className="ml-auto text-[10px] text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full">
+          ☀️ Recommended
+        </span>
+      </div>
+      <p className="text-xs text-slate-500">
+        Beautiful weather — consider cycling or walking for short journeys.
+        Saves money and beats traffic!
+      </p>
+      <div className="mt-2 flex items-center gap-3">
+        <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 font-medium bg-emerald-50 px-2 py-1 rounded-full">
+          <Bike className="w-3 h-3" /> Cycle
+        </div>
+        <div className="flex items-center gap-1.5 text-[10px] text-emerald-600 font-medium bg-emerald-50 px-2 py-1 rounded-full">
+          🚶 Walk
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LocationBanner() {
   const { location, isLocating, error, refresh } = useUserLocation();
 
@@ -406,9 +554,35 @@ function LocationBanner() {
   return null;
 }
 
-// ─── Main HomeScreen ───────────────────────────────────────────────────────
 export default function HomeScreen() {
   const [, setLocation] = useLocation();
+  const { mode } = useWeatherMode();
+
+  const weatherDrivenCards = () => {
+    const cards: JSX.Element[] = [];
+
+    cards.push(<WeatherImpactCard key="weather" mode={mode} />);
+
+    if (mode === "sunny") {
+      cards.push(<CyclingSuggestionCard key="cycling" />);
+    }
+
+    cards.push(<TransportReliabilityCard key="transport" mode={mode} />);
+
+    if (mode !== "rain") {
+      cards.push(<LiveVehiclesCard key="vehicles" />);
+    }
+
+    cards.push(<TrafficNearYouCard key="traffic" />);
+
+    if (mode === "rain") {
+      cards.push(<LiveVehiclesCard key="vehicles" />);
+    }
+
+    cards.push(<NearbyParkingCard key="parking" />);
+
+    return cards;
+  };
 
   return (
     <div className="px-5 pt-12 pb-6">
@@ -434,11 +608,8 @@ export default function HomeScreen() {
       </div>
 
       <div className="space-y-3">
-        <WeatherImpactCard />
-        <TransportReliabilityCard />
-        <TrafficNearYouCard />
-        <LiveVehiclesCard />
-        <NearbyParkingCard />
+        <MyCommuteStrip />
+        {weatherDrivenCards()}
       </div>
 
       <button
