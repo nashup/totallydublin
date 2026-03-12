@@ -9,6 +9,7 @@ import eventsRouter from "./events";
 import trafficRouter from "./traffic";
 import directionsRouter from "./directions";
 import routeStatsRouter from "./route-stats";
+import reliabilityRouter from "./reliability";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(eventsRouter);
 router.use(trafficRouter);
 router.use(directionsRouter);
 router.use(routeStatsRouter);
+router.use(reliabilityRouter);
 
 export default router;

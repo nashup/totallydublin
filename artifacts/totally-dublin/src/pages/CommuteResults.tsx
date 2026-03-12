@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useLocation, useSearch } from "wouter";
 import { format } from "date-fns";
 import {
@@ -17,6 +17,12 @@ import {
   ChevronUp,
   Car,
   Bike,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Ghost,
+  Info,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +49,21 @@ interface RouteOption {
   overview_polyline?: string;
 }
 
+interface DisruptionInfo {
+  type: string;
+  location: string;
+  severity: "low" | "medium" | "high";
+  description: string;
+}
+
+interface ReliabilityData {
+  score: "reliable" | "uncertain" | "high_risk";
+  ghostBusProbability: number;
+  reasons: string[];
+  aiSummary: string;
+  disruptions: DisruptionInfo[];
+}
+
 type TravelMode = "TRANSIT" | "DRIVING" | "WALKING" | "BICYCLING";
 
 const MODE_CONFIG: Record<TravelMode, { label: string; icon: typeof Bus; color: string; bg: string }> = {
@@ -50,6 +71,36 @@ const MODE_CONFIG: Record<TravelMode, { label: string; icon: typeof Bus; color: 
   DRIVING:   { label: "Drive",    icon: Car,   color: "text-blue-600",   bg: "bg-blue-50 border-blue-200" },
   WALKING:   { label: "Walk",     icon: Footprints, color: "text-amber-600", bg: "bg-amber-50 border-amber-200" },
   BICYCLING: { label: "Cycle",    icon: Bike,  color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-200" },
+};
+
+const SCORE_CONFIG = {
+  reliable: {
+    label: "Reliable",
+    icon: ShieldCheck,
+    bg: "bg-emerald-50",
+    border: "border-emerald-200",
+    text: "text-emerald-700",
+    badge: "bg-emerald-100 text-emerald-700",
+    dot: "bg-emerald-400",
+  },
+  uncertain: {
+    label: "Uncertain",
+    icon: Shield,
+    bg: "bg-amber-50",
+    border: "border-amber-200",
+    text: "text-amber-700",
+    badge: "bg-amber-100 text-amber-700",
+    dot: "bg-amber-400",
+  },
+  high_risk: {
+    label: "High Risk",
+    icon: ShieldAlert,
+    bg: "bg-red-50",
+    border: "border-red-200",
+    text: "text-red-700",
+    badge: "bg-red-100 text-red-700",
+    dot: "bg-red-400",
+  },
 };
 
 function modeIcon(type: string) {
@@ -72,24 +123,131 @@ function vehicleEmoji(type: string): string {
   }
 }
 
+function ReliabilityBadge({ data, isTransit }: { data?: ReliabilityData | null; isTransit: boolean }) {
+  const [showTooltip, setShowTooltip] = useState(false);
+
+  if (!data || !isTransit) return null;
+
+  const cfg = SCORE_CONFIG[data.score];
+  const ScoreIcon = cfg.icon;
+
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className={cn("flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full", cfg.badge)}>
+          <ScoreIcon className="w-3 h-3" />
+          {cfg.label}
+        </span>
+        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full relative">
+          <Ghost className="w-3 h-3" />
+          {data.ghostBusProbability}% Ghost Bus Risk
+          <button
+            onClick={(e) => { e.stopPropagation(); setShowTooltip(!showTooltip); }}
+            className="ml-0.5"
+          >
+            <Info className="w-2.5 h-2.5 text-slate-400 hover:text-slate-600" />
+          </button>
+        </span>
+      </div>
+      {showTooltip && (
+        <div className="bg-slate-800 text-white text-[10px] rounded-lg px-3 py-2 relative">
+          <button
+            onClick={(e) => { e.stopPropagation(); setShowTooltip(false); }}
+            className="absolute top-1 right-1"
+          >
+            <X className="w-2.5 h-2.5" />
+          </button>
+          <p className="font-semibold mb-0.5">Ghost Bus Risk</p>
+          <p className="text-white/80">
+            The probability that a scheduled bus on this route won't actually appear.
+            Based on historical cancellation patterns from Dublin Bus data.
+          </p>
+        </div>
+      )}
+      {data.aiSummary && (
+        <p className="text-[10px] text-slate-500 italic leading-relaxed">{data.aiSummary}</p>
+      )}
+    </div>
+  );
+}
+
+function DisruptionBanner({ disruptions }: { disruptions: DisruptionInfo[] }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!disruptions || disruptions.length === 0) return null;
+
+  const highCount = disruptions.filter(d => d.severity === "high").length;
+
+  return (
+    <div className="bg-amber-50/90 backdrop-blur-sm rounded-2xl border border-amber-200/50 mb-4 overflow-hidden">
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full px-4 py-3 flex items-center gap-3 text-left"
+      >
+        <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
+          <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-bold text-amber-800">
+            {disruptions.length} Disruption{disruptions.length !== 1 ? "s" : ""} Detected
+            {highCount > 0 && <span className="text-red-600 ml-1">({highCount} severe)</span>}
+          </p>
+          <p className="text-[10px] text-amber-600 mt-0.5">
+            Traffic issues may affect your journey. Consider an alternative route.
+          </p>
+        </div>
+        {expanded ? <ChevronUp className="w-4 h-4 text-amber-500" /> : <ChevronDown className="w-4 h-4 text-amber-500" />}
+      </button>
+
+      {expanded && (
+        <div className="px-4 pb-3 space-y-2 border-t border-amber-100">
+          {disruptions.map((d, i) => (
+            <div key={i} className="flex items-start gap-2 pt-2 text-xs">
+              <div className={cn(
+                "w-1.5 h-1.5 rounded-full mt-1.5 shrink-0",
+                d.severity === "high" ? "bg-red-500" : d.severity === "medium" ? "bg-amber-500" : "bg-slate-400"
+              )} />
+              <div>
+                <p className="font-semibold text-slate-700">{d.type}</p>
+                <p className="text-slate-500">{d.location}</p>
+              </div>
+              <span className={cn(
+                "ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0",
+                d.severity === "high" ? "bg-red-100 text-red-700" :
+                d.severity === "medium" ? "bg-amber-100 text-amber-700" :
+                "bg-slate-100 text-slate-600"
+              )}>
+                {d.severity.toUpperCase()}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RouteCard({
   route,
   index,
   mode,
   selected,
   onSelect,
+  reliability,
 }: {
   route: RouteOption;
   index: number;
   mode: TravelMode;
   selected: boolean;
   onSelect: () => void;
+  reliability?: ReliabilityData | null;
 }) {
   const [expanded, setExpanded] = useState(selected);
   const cfg = MODE_CONFIG[mode];
   const ModeIcon = cfg.icon;
   const transitSteps = route.steps.filter((s) => s.travel_mode === "TRANSIT");
   const mainTransit = transitSteps[0];
+  const isTransit = mode === "TRANSIT";
 
   return (
     <div
@@ -98,7 +256,6 @@ function RouteCard({
         selected ? "border-teal-400 ring-1 ring-teal-400/30" : "border-white/50"
       )}
     >
-      {/* Header row — always visible */}
       <button
         onClick={onSelect}
         className="w-full p-4 text-left"
@@ -125,10 +282,9 @@ function RouteCard({
           </div>
         </div>
 
-        {/* Mode pills */}
         <div className="flex items-center gap-1.5 flex-wrap">
           {route.steps.map((step, i) => {
-            const isTransit = step.travel_mode === "TRANSIT";
+            const stepIsTransit = step.travel_mode === "TRANSIT";
             const isDrive = step.travel_mode === "DRIVING";
             const td = step.transit_details;
             const shortName = td?.line?.short_name ?? td?.line?.name ?? "";
@@ -138,11 +294,11 @@ function RouteCard({
                 {i > 0 && <span className="text-slate-300 text-xs">›</span>}
                 <span className={cn(
                   "flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-lg",
-                  isTransit ? "bg-emerald-50 text-emerald-700" :
+                  stepIsTransit ? "bg-emerald-50 text-emerald-700" :
                   isDrive ? "bg-blue-50 text-blue-700" :
                   "bg-slate-100 text-slate-600"
                 )}>
-                  {isTransit
+                  {stepIsTransit
                     ? <>{vehicleEmoji(vType)} {shortName || vType}</>
                     : isDrive
                     ? <><Car className="w-3 h-3" /> Drive</>
@@ -160,9 +316,10 @@ function RouteCard({
         {route.summary && (
           <p className="text-xs text-slate-400 mt-2">Via {route.summary}</p>
         )}
+
+        <ReliabilityBadge data={reliability} isTransit={isTransit} />
       </button>
 
-      {/* Expanded step-by-step */}
       {selected && (
         <>
           <div className="border-t border-slate-100 mx-4" />
@@ -176,7 +333,6 @@ function RouteCard({
 
           {expanded && (
             <div className="px-4 pb-4 space-y-3">
-              {/* Main transit detail */}
               {mainTransit?.transit_details && (
                 <div className="bg-slate-50 rounded-xl px-3 py-2.5 text-xs text-slate-600">
                   {mainTransit.transit_details.departure_stop?.name && (
@@ -191,19 +347,18 @@ function RouteCard({
                 </div>
               )}
 
-              {/* All steps */}
               {route.steps.map((step, i) => {
-                const isTransit = step.travel_mode === "TRANSIT";
+                const stepIsTransit = step.travel_mode === "TRANSIT";
                 const td = step.transit_details;
                 return (
                   <div key={i} className="flex gap-3 items-start text-xs">
                     <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
-                      isTransit ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
+                      stepIsTransit ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
                     )}>
-                      {isTransit ? modeIcon(td?.line?.vehicle?.type ?? "BUS") : modeIcon(step.travel_mode)}
+                      {stepIsTransit ? modeIcon(td?.line?.vehicle?.type ?? "BUS") : modeIcon(step.travel_mode)}
                     </div>
                     <div className="flex-1 min-w-0 pt-0.5">
-                      {isTransit && td ? (
+                      {stepIsTransit && td ? (
                         <>
                           <p className="font-semibold text-slate-800">
                             {td.line?.short_name && (
@@ -249,6 +404,42 @@ export default function CommuteResults() {
   const [loadingMode, setLoadingMode] = useState<TravelMode | null>(null);
   const [errorByMode, setErrorByMode] = useState<Partial<Record<TravelMode, string>>>({});
   const [selectedRoute, setSelectedRoute] = useState(0);
+  const [reliabilityByRoute, setReliabilityByRoute] = useState<Record<string, ReliabilityData>>({});
+  const [reliabilityLoading, setReliabilityLoading] = useState(false);
+
+  function getTransitRouteId(route: RouteOption): string {
+    const transitStep = route.steps.find(s => s.travel_mode === "TRANSIT");
+    return transitStep?.transit_details?.line?.short_name ?? transitStep?.transit_details?.line?.name ?? "transit";
+  }
+
+  const fetchReliabilityForRoutes = useCallback(async (routes: RouteOption[]) => {
+    if (!from || !to || routes.length === 0) return;
+    setReliabilityLoading(true);
+
+    const uniqueRouteIds = [...new Set(routes.map(getTransitRouteId))];
+    const results: Record<string, ReliabilityData> = {};
+
+    try {
+      await Promise.all(uniqueRouteIds.map(async (routeId) => {
+        if (reliabilityByRoute[routeId]) {
+          results[routeId] = reliabilityByRoute[routeId];
+          return;
+        }
+        try {
+          const q = new URLSearchParams({ origin: from, destination: to, routeId });
+          const resp = await fetch(`/api/commute/reliability?${q}`);
+          if (resp.ok) {
+            results[routeId] = await resp.json() as ReliabilityData;
+          }
+        } catch {
+          // skip failed route
+        }
+      }));
+      setReliabilityByRoute((prev) => ({ ...prev, ...results }));
+    } finally {
+      setReliabilityLoading(false);
+    }
+  }, [from, to, reliabilityByRoute]);
 
   const fetchMode = async (mode: TravelMode) => {
     if (!from || !to) return;
@@ -281,6 +472,10 @@ export default function CommuteResults() {
       if (routes.length === 0) throw new Error("No routes returned.");
       setRoutesByMode((prev) => ({ ...prev, [mode]: routes }));
       if (mode === activeMode) setSelectedRoute(0);
+
+      if (mode === "TRANSIT") {
+        fetchReliabilityForRoutes(routes);
+      }
     } catch (err) {
       setErrorByMode((prev) => ({ ...prev, [mode]: err instanceof Error ? err.message : "Could not get directions." }));
     } finally {
@@ -288,13 +483,11 @@ export default function CommuteResults() {
     }
   };
 
-  // Load all modes on mount
   useEffect(() => {
     const modes: TravelMode[] = ["TRANSIT", "DRIVING", "WALKING", "BICYCLING"];
     modes.forEach((m) => fetchMode(m));
   }, [from, to]);
 
-  // Reset selected route when switching mode
   const switchMode = (mode: TravelMode) => {
     setActiveMode(mode);
     setSelectedRoute(0);
@@ -311,7 +504,6 @@ export default function CommuteResults() {
 
   return (
     <div className="px-5 pt-12 pb-6">
-      {/* Header */}
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-3">
           <button
@@ -330,7 +522,6 @@ export default function CommuteResults() {
         {format(new Date(), "EEEE, MMMM d, h:mm a")}
       </p>
 
-      {/* Journey chip */}
       {from && to && (
         <div className="bg-white/10 rounded-xl px-4 py-2.5 mb-5 flex items-center gap-2 border border-white/10">
           <Navigation className="w-3.5 h-3.5 text-teal-400 shrink-0" />
@@ -342,7 +533,6 @@ export default function CommuteResults() {
         </div>
       )}
 
-      {/* Mode selector tabs */}
       <div className="flex gap-2 mb-5 overflow-x-auto scrollbar-hide pb-1">
         {(Object.keys(MODE_CONFIG) as TravelMode[]).map((mode) => {
           const cfg = MODE_CONFIG[mode];
@@ -383,7 +573,6 @@ export default function CommuteResults() {
         })}
       </div>
 
-      {/* Loading */}
       {isLoading && (
         <div className="bg-white/90 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 mb-4">
           <Loader2 className="w-8 h-8 text-teal-500 animate-spin" />
@@ -391,7 +580,6 @@ export default function CommuteResults() {
         </div>
       )}
 
-      {/* Error */}
       {error && !isLoading && (
         <div className="bg-red-50/90 rounded-2xl p-5 mb-4 border border-red-200/50">
           <div className="flex items-start gap-3">
@@ -410,7 +598,12 @@ export default function CommuteResults() {
         </div>
       )}
 
-      {/* Route cards */}
+      {!isLoading && activeMode === "TRANSIT" && (() => {
+        const allDisruptions = Object.values(reliabilityByRoute).flatMap(r => r.disruptions ?? []);
+        const unique = allDisruptions.filter((d, i, arr) => arr.findIndex(x => x.description === d.description) === i);
+        return unique.length > 0 ? <DisruptionBanner disruptions={unique} /> : null;
+      })()}
+
       {!isLoading && !error && currentRoutes.length > 0 && (
         <div className="space-y-3 mb-4">
           <div className="flex items-center gap-2 mb-1">
@@ -418,22 +611,30 @@ export default function CommuteResults() {
             <h2 className="font-display font-bold text-base text-white">
               {currentRoutes.length} Option{currentRoutes.length !== 1 ? "s" : ""} · {MODE_CONFIG[activeMode].label}
             </h2>
+            {reliabilityLoading && activeMode === "TRANSIT" && (
+              <Loader2 className="w-3 h-3 text-teal-400 animate-spin" />
+            )}
           </div>
 
-          {currentRoutes.map((route, i) => (
-            <RouteCard
-              key={i}
-              route={route}
-              index={i}
-              mode={activeMode}
-              selected={selectedRoute === i}
-              onSelect={() => setSelectedRoute(i)}
-            />
-          ))}
+          {currentRoutes.map((route, i) => {
+            const routeReliability = activeMode === "TRANSIT"
+              ? reliabilityByRoute[getTransitRouteId(route)] ?? null
+              : undefined;
+            return (
+              <RouteCard
+                key={i}
+                route={route}
+                index={i}
+                mode={activeMode}
+                selected={selectedRoute === i}
+                onSelect={() => setSelectedRoute(i)}
+                reliability={routeReliability}
+              />
+            );
+          })}
         </div>
       )}
 
-      {/* View on Map */}
       {!isLoading && currentRoutes.length > 0 && (
         <button
           onClick={viewOnMap}
