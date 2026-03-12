@@ -45,8 +45,9 @@ router.get("/transport/vehicles", async (_req, res) => {
 
     res.json(data);
   } catch (err) {
-    console.error("NTA vehicles fetch error:", err);
-    res.status(500).json({ error: "Failed to fetch vehicle positions" });
+    console.error("NTA vehicles fetch error:", err instanceof Error ? err.message : String(err));
+    const data = GetLiveVehiclesResponse.parse({ vehicles: [], lastUpdated: new Date().toISOString() });
+    res.json(data);
   }
 });
 

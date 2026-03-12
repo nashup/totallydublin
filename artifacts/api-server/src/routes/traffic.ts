@@ -117,7 +117,7 @@ router.get("/traffic", async (_req, res) => {
     });
     res.json(data);
   } catch (err) {
-    console.error("TomTom traffic fetch error:", err);
+    console.error("TomTom traffic fetch error:", err instanceof Error ? err.message : String(err));
     // Fallback to realistic Dublin incidents
     const data = GetTrafficIncidentsResponse.parse({
       incidents: getFallbackIncidents(),

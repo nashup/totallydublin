@@ -143,7 +143,7 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
             icon={{
               url: makePinSvg("#34D399"),
               scaledSize: new window.google.maps.Size(32, 32),
-              anchor: new window.google.points(16, 32),
+              anchor: new window.google.maps.Point(16, 32),
             }}
             onClick={() => setActiveMarker({ type: "dart", id: station.code, data: station })}
           />
