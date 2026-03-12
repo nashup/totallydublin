@@ -54,9 +54,11 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 
 Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
+- Entry: `src/index.ts` — reads `PORT`, starts Express, starts background data collector
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
 - Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
+- `src/routes/route-stats.ts` — `GET /api/transport/route-stats?days=N` aggregated per-route metrics (observations, cancellation rate, avg speed, alert counts)
+- `src/lib/data-collector.ts` — Background job collecting NTA GTFS-RT vehicle positions and service alerts every 60s, with 30-day rolling retention cleanup
 - Depends on: `@workspace/db`, `@workspace/api-zod`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
@@ -68,7 +70,9 @@ Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client insta
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
 - `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
+- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas
+- `src/schema/vehicle-snapshots.ts` — `vehicle_snapshots` table (vehicle_id, route_id, lat, lng, speed, bearing, occupancy, snapshot_time)
+- `src/schema/service-alert-snapshots.ts` — `service_alert_snapshots` table (alert_id, route_id, cause, effect, severity, header_text, snapshot_time)
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
 
