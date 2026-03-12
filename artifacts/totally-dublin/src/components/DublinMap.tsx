@@ -1,11 +1,11 @@
 import { useState, useCallback, useMemo } from "react";
-import { GoogleMap, useJsApiLoader, MarkerF, TrafficLayer, InfoWindowF, DirectionsRenderer } from "@react-google-maps/api";
+import { GoogleMap, useJsApiLoader, MarkerF, TrafficLayer, InfoWindowF, Polyline } from "@react-google-maps/api";
 import { mapDarkStyle } from "@/lib/utils";
 import { Loader2, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetLiveVehicles } from "@workspace/api-client-react";
 import type { BusResponse, LuasResponse, DartResponse, EventsResponse } from "@workspace/api-client-react";
-import { DirectionsPanel } from "./DirectionsPanel";
+import { DirectionsPanel, type RouteOverlay } from "./DirectionsPanel";
 
 interface DublinMapProps {
   apiKey: string;
@@ -47,7 +47,7 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
   const [showEvents, setShowEvents] = useState(true);
   const [showVehicles, setShowVehicles] = useState(true);
   const [activeMarker, setActiveMarker] = useState<{ type: string; id: string; data: any } | null>(null);
-  const [googleDirections, setGoogleDirections] = useState<google.maps.DirectionsResult | null>(null);
+  const [routeOverlay, setRouteOverlay] = useState<RouteOverlay | null>(null);
 
   const { data: vehiclesData } = useGetLiveVehicles({
     query: { refetchInterval: 15000, enabled: isLoaded && showVehicles },
@@ -168,18 +168,34 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
         ))}
 
         {/* Directions route overlay */}
-        {googleDirections && (
-          <DirectionsRenderer
-            directions={googleDirections}
-            options={{
-              suppressMarkers: false,
-              polylineOptions: {
+        {routeOverlay && (
+          <>
+            <Polyline
+              path={routeOverlay.path}
+              options={{
                 strokeColor: "#6366F1",
                 strokeWeight: 5,
-                strokeOpacity: 0.85,
-              },
-            }}
-          />
+                strokeOpacity: 0.9,
+                zIndex: 10,
+              }}
+            />
+            <MarkerF
+              position={routeOverlay.origin}
+              icon={{
+                url: makePinSvg("#22C55E"),
+                scaledSize: new window.google.maps.Size(36, 36),
+                anchor: new window.google.maps.Point(18, 36),
+              }}
+            />
+            <MarkerF
+              position={routeOverlay.destination}
+              icon={{
+                url: makePinSvg("#EF4444"),
+                scaledSize: new window.google.maps.Size(36, 36),
+                anchor: new window.google.maps.Point(18, 36),
+              }}
+            />
+          </>
         )}
 
         {/* Info Windows */}
@@ -254,7 +270,7 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
       </GoogleMap>
 
       {/* Directions Panel overlay */}
-      <DirectionsPanel onGoogleRoute={setGoogleDirections} />
+      <DirectionsPanel onRoute={setRouteOverlay} />
 
       {/* Floating Map Controls */}
       <div className="absolute top-6 right-6 z-10 glass-panel rounded-2xl p-2 flex flex-col gap-2">

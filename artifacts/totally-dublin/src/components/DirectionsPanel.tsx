@@ -4,18 +4,58 @@ import { cn } from "@/lib/utils";
 
 type TravelMode = "DRIVING" | "BICYCLING" | "WALKING" | "TRANSIT";
 
-interface DirectionsPanelProps {
-  onGoogleRoute: (result: google.maps.DirectionsResult | null) => void;
+export interface RouteOverlay {
+  path: { lat: number; lng: number }[];
+  origin: { lat: number; lng: number };
+  destination: { lat: number; lng: number };
 }
 
-function legModeEmoji(mode: string): string {
-  switch (mode?.toUpperCase()) {
+interface DirectionsPanelProps {
+  onRoute: (route: RouteOverlay | null) => void;
+}
+
+interface RawStep {
+  travel_mode: string;
+  html_instructions: string;
+  duration?: { text: string };
+  transit_details?: {
+    line?: { short_name?: string; name?: string; vehicle?: { type?: string } };
+    departure_stop?: { name?: string };
+    arrival_stop?: { name?: string };
+    num_stops?: number;
+    headsign?: string;
+  };
+}
+
+interface DisplayRoute {
+  durationText: string;
+  distanceText: string;
+  summary: string;
+  steps: RawStep[];
+}
+
+function decodePolyline(encoded: string): { lat: number; lng: number }[] {
+  const pts: { lat: number; lng: number }[] = [];
+  let i = 0, lat = 0, lng = 0;
+  while (i < encoded.length) {
+    let b: number, shift = 0, result = 0;
+    do { b = encoded.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : result >> 1;
+    shift = 0; result = 0;
+    do { b = encoded.charCodeAt(i++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : result >> 1;
+    pts.push({ lat: lat / 1e5, lng: lng / 1e5 });
+  }
+  return pts;
+}
+
+function modeEmoji(type: string): string {
+  switch (type?.toUpperCase()) {
     case "WALKING": return "🚶";
     case "BUS": return "🚌";
     case "TRAM": return "🚋";
     case "HEAVY_RAIL":
     case "COMMUTER_TRAIN":
-    case "HIGH_SPEED_TRAIN":
     case "RAIL": return "🚆";
     case "SUBWAY": return "🚇";
     case "FERRY": return "⛴️";
@@ -24,22 +64,22 @@ function legModeEmoji(mode: string): string {
   }
 }
 
-export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
+export function DirectionsPanel({ onRoute }: DirectionsPanelProps) {
   const [open, setOpen] = useState(true);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [mode, setMode] = useState<TravelMode>("DRIVING");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<google.maps.DirectionsResult | null>(null);
+  const [displayRoute, setDisplayRoute] = useState<DisplayRoute | null>(null);
   const fromRef = useRef<HTMLInputElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
 
   const clearResults = useCallback(() => {
-    setResult(null);
+    setDisplayRoute(null);
     setError(null);
-    onGoogleRoute(null);
-  }, [onGoogleRoute]);
+    onRoute(null);
+  }, [onRoute]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,28 +129,48 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
     clearResults();
 
     try {
-      const params = new URLSearchParams({
-        origin: fromTrim,
-        destination: toTrim,
-        mode,
-      });
+      const params = new URLSearchParams({ origin: fromTrim, destination: toTrim, mode });
       const resp = await fetch(`/api/directions/route?${params}`);
-      const body = await resp.json() as { error?: string; routes?: unknown[] };
+      const body = await resp.json() as {
+        error?: string;
+        routes?: Array<{
+          overview_polyline: { points: string };
+          summary?: string;
+          legs: Array<{
+            start_location: { lat: number; lng: number };
+            end_location: { lat: number; lng: number };
+            duration: { text: string };
+            distance: { text: string };
+            steps: RawStep[];
+          }>;
+        }>;
+      };
 
       if (!resp.ok) {
         throw new Error(body.error ?? `Server error (${resp.status})`);
       }
 
-      const directionsResult = body as unknown as google.maps.DirectionsResult;
-      setResult(directionsResult);
-      onGoogleRoute(directionsResult);
+      const route = body.routes?.[0];
+      if (!route) throw new Error("No route returned.");
+
+      const leg = route.legs[0];
+      const path = decodePolyline(route.overview_polyline.points);
+
+      onRoute({ path, origin: leg.start_location, destination: leg.end_location });
+
+      setDisplayRoute({
+        durationText: leg.duration.text,
+        distanceText: leg.distance.text,
+        summary: route.summary ?? "",
+        steps: leg.steps,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to get directions.");
-      onGoogleRoute(null);
+      onRoute(null);
     } finally {
       setLoading(false);
     }
-  }, [from, to, mode, clearResults, onGoogleRoute]);
+  }, [from, to, mode, clearResults, onRoute]);
 
   const swap = useCallback(() => {
     setFrom(to);
@@ -136,9 +196,6 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
       </button>
     );
   }
-
-  const route = result?.routes?.[0];
-  const leg = route?.legs?.[0] as (google.maps.DirectionsLeg & { steps: (google.maps.DirectionsStep & { html_instructions?: string; transit?: { line?: { short_name?: string; name?: string; vehicle?: { type?: string } }; departure_stop?: { name?: string }; arrival_stop?: { name?: string }; num_stops?: number; headsign?: string } })[] }) | undefined;
 
   return (
     <div className="absolute top-6 left-6 z-10 glass-panel rounded-2xl w-[320px] max-h-[calc(100vh-8rem)] flex flex-col shadow-2xl overflow-hidden">
@@ -169,11 +226,7 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            onClick={swap}
-            title="Swap"
-            className="ml-1 text-muted-foreground hover:text-primary transition-colors"
-          >
+          <button onClick={swap} title="Swap" className="ml-1 text-muted-foreground hover:text-primary transition-colors">
             <ArrowUpDown className="w-3.5 h-3.5" />
           </button>
           <div className="relative flex-1">
@@ -241,31 +294,28 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
 
       {/* Results — scrollable */}
       <div className="overflow-y-auto flex-1 min-h-0">
-        {leg && (
+        {displayRoute && (
           <div className="border-t border-white/10 px-4 py-3">
-            {/* Summary */}
             <div className="flex items-baseline justify-between mb-1">
-              <span className="text-2xl font-black text-primary">{leg.duration?.text}</span>
-              <span className="text-sm text-muted-foreground">{leg.distance?.text}</span>
+              <span className="text-2xl font-black text-primary">{displayRoute.durationText}</span>
+              <span className="text-sm text-muted-foreground">{displayRoute.distanceText}</span>
             </div>
-            {route?.summary && (
-              <p className="text-xs text-muted-foreground mb-3">Via {route.summary}</p>
+            {displayRoute.summary && (
+              <p className="text-xs text-muted-foreground mb-3">Via {displayRoute.summary}</p>
             )}
 
-            {/* Steps */}
             <div className="space-y-2 text-xs">
-              {leg.steps?.map((step, i) => {
+              {displayRoute.steps.map((step, i) => {
                 const isTransit = step.travel_mode === "TRANSIT";
-                const transit = step.transit;
-                const instruction = step.html_instructions ?? (step as { instructions?: string }).instructions ?? "";
+                const td = step.transit_details;
 
-                if (isTransit && transit) {
-                  const line = transit.line;
+                if (isTransit && td) {
+                  const line = td.line;
                   const shortName = line?.short_name ?? line?.name ?? "";
                   const vehicleType = line?.vehicle?.type ?? "BUS";
                   return (
                     <div key={i} className="flex gap-2 items-start rounded-lg bg-white/5 px-2 py-2">
-                      <span className="text-base shrink-0 leading-none mt-0.5">{legModeEmoji(vehicleType)}</span>
+                      <span className="text-base shrink-0 leading-none mt-0.5">{modeEmoji(vehicleType)}</span>
                       <div className="flex-1 min-w-0">
                         {shortName && (
                           <span className="bg-primary/20 text-primary text-[10px] font-bold px-1.5 py-0.5 rounded mr-1.5">
@@ -273,11 +323,11 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
                           </span>
                         )}
                         <span className="font-semibold text-foreground/90">
-                          {transit.headsign ?? transit.arrival_stop?.name ?? ""}
+                          {td.headsign ?? td.arrival_stop?.name ?? ""}
                         </span>
                         <p className="text-muted-foreground mt-0.5">
-                          {transit.departure_stop?.name && `From ${transit.departure_stop.name}`}
-                          {transit.num_stops && ` · ${transit.num_stops} stop${transit.num_stops > 1 ? "s" : ""}`}
+                          {td.departure_stop?.name && `From ${td.departure_stop.name}`}
+                          {td.num_stops != null && ` · ${td.num_stops} stop${td.num_stops !== 1 ? "s" : ""}`}
                           {step.duration?.text && ` · ${step.duration.text}`}
                         </p>
                       </div>
@@ -287,15 +337,14 @@ export function DirectionsPanel({ onGoogleRoute }: DirectionsPanelProps) {
 
                 return (
                   <div key={i} className="flex gap-2 leading-relaxed">
-                    {mode === "TRANSIT" && (
-                      <span className="text-sm shrink-0 leading-none mt-0.5">{legModeEmoji(step.travel_mode ?? "")}</span>
-                    )}
-                    {mode !== "TRANSIT" && (
+                    {mode === "TRANSIT" ? (
+                      <span className="text-sm shrink-0 leading-none mt-0.5">{modeEmoji(step.travel_mode)}</span>
+                    ) : (
                       <span className="text-muted-foreground shrink-0 w-4 text-right">{i + 1}.</span>
                     )}
                     <span
                       className="text-foreground/90"
-                      dangerouslySetInnerHTML={{ __html: instruction }}
+                      dangerouslySetInnerHTML={{ __html: step.html_instructions }}
                     />
                   </div>
                 );
