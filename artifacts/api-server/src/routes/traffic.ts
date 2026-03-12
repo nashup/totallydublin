@@ -107,7 +107,7 @@ router.get("/traffic", async (_req, res) => {
         lng,
         severity: toSeverity(props.magnitudeOfDelay),
         startTime: props.startTime ?? new Date().toISOString(),
-        expectedClearance: props.endTime,
+        expectedClearance: props.endTime ?? undefined,
       };
     });
 

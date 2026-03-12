@@ -6,6 +6,7 @@ import transportRouter from "./transport";
 import vehiclesRouter from "./vehicles";
 import eventsRouter from "./events";
 import trafficRouter from "./traffic";
+import directionsRouter from "./directions";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(transportRouter);
 router.use(vehiclesRouter);
 router.use(eventsRouter);
 router.use(trafficRouter);
+router.use(directionsRouter);
 
 export default router;
