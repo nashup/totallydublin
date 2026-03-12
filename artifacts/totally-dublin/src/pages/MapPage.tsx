@@ -1,3 +1,4 @@
+import { useSearch } from "wouter";
 import { useGetConfig, useGetBusArrivals, useGetLuasForecasts, useGetDartArrivals, useGetEvents } from "@workspace/api-client-react";
 import { DublinMap } from "@/components/DublinMap";
 import { Loader2, AlertTriangle } from "lucide-react";
@@ -8,6 +9,11 @@ export default function MapPage() {
   const { data: luasData } = useGetLuasForecasts({}, { query: { refetchInterval: 30000 } });
   const { data: dartData } = useGetDartArrivals({}, { query: { refetchInterval: 30000 } });
   const { data: eventsData } = useGetEvents();
+
+  const search = useSearch();
+  const params = new URLSearchParams(search);
+  const initialFrom = params.get("from") ?? undefined;
+  const initialTo = params.get("to") ?? undefined;
 
   if (isLoading) {
     return (
@@ -35,6 +41,8 @@ export default function MapPage() {
         luasData={luasData}
         dartData={dartData}
         eventsData={eventsData}
+        initialFrom={initialFrom}
+        initialTo={initialTo}
       />
     </div>
   );

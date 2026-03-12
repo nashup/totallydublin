@@ -12,6 +12,8 @@ export interface RouteOverlay {
 
 interface DirectionsPanelProps {
   onRoute: (route: RouteOverlay | null) => void;
+  initialFrom?: string;
+  initialTo?: string;
 }
 
 interface RawStep {
@@ -64,16 +66,17 @@ function modeEmoji(type: string): string {
   }
 }
 
-export function DirectionsPanel({ onRoute }: DirectionsPanelProps) {
+export function DirectionsPanel({ onRoute, initialFrom, initialTo }: DirectionsPanelProps) {
   const [open, setOpen] = useState(true);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [mode, setMode] = useState<TravelMode>("DRIVING");
+  const [from, setFrom] = useState(initialFrom ?? "");
+  const [to, setTo] = useState(initialTo ?? "");
+  const [mode, setMode] = useState<TravelMode>(initialFrom && initialTo ? "TRANSIT" : "DRIVING");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [displayRoute, setDisplayRoute] = useState<DisplayRoute | null>(null);
   const fromRef = useRef<HTMLInputElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
+  const autoSearched = useRef(false);
 
   const clearResults = useCallback(() => {
     setDisplayRoute(null);
@@ -171,6 +174,15 @@ export function DirectionsPanel({ onRoute }: DirectionsPanelProps) {
       setLoading(false);
     }
   }, [from, to, mode, clearResults, onRoute]);
+
+  // Auto-search when navigated from Commute Advisor with pre-filled from/to
+  useEffect(() => {
+    if (autoSearched.current) return;
+    if (!initialFrom || !initialTo) return;
+    autoSearched.current = true;
+    const timer = setTimeout(handleSearch, 600);
+    return () => clearTimeout(timer);
+  }, [handleSearch, initialFrom, initialTo]);
 
   const swap = useCallback(() => {
     setFrom(to);

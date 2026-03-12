@@ -14,6 +14,8 @@ interface DublinMapProps {
   luasData?: LuasResponse;
   dartData?: DartResponse;
   eventsData?: EventsResponse;
+  initialFrom?: string;
+  initialTo?: string;
 }
 
 const mapContainerStyle = { width: "100%", height: "100%" };
@@ -35,7 +37,7 @@ function makePinSvg(color: string) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='${color}' stroke='#171926' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z'/><circle cx='12' cy='10' r='3' fill='#171926'/></svg>`)}`;
 }
 
-export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: DublinMapProps) {
+export function DublinMap({ apiKey, busData, luasData, dartData, eventsData, initialFrom, initialTo }: DublinMapProps) {
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
     googleMapsApiKey: apiKey,
@@ -275,7 +277,7 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
       </GoogleMap>
 
       {/* Directions Panel overlay */}
-      <DirectionsPanel onRoute={setRouteOverlay} />
+      <DirectionsPanel onRoute={setRouteOverlay} initialFrom={initialFrom} initialTo={initialTo} />
 
       {/* Floating Map Controls */}
       <div className="absolute top-6 right-6 z-10 glass-panel rounded-2xl p-2 flex flex-col gap-2">
