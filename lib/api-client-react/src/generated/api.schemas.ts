@@ -168,6 +168,27 @@ export interface TrafficResponse {
   lastUpdated: string;
 }
 
+export interface NtaInformedEntity {
+  routeId?: string;
+  stopId?: string;
+  agencyId?: string;
+}
+
+export interface NtaAlert {
+  id: string;
+  effect: string;
+  cause: string;
+  headerText: string;
+  descriptionText?: string;
+  informedEntities: NtaInformedEntity[];
+}
+
+export interface AlertsResponse {
+  alerts: NtaAlert[];
+  lastUpdated: string;
+  cached: boolean;
+}
+
 export type GetBusArrivalsParams = {
   /**
    * Bus stop ID (e.g. 747)

@@ -14,6 +14,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AlertsResponse,
   AppConfig,
   BusResponse,
   DartResponse,
@@ -671,6 +672,81 @@ export function useGetLiveVehicles<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetLiveVehiclesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get live NTA service alerts (disruptions, cancellations, diversions)
+ */
+export const getGetTransportAlertsUrl = () => {
+  return `/api/transport/alerts`;
+};
+
+export const getTransportAlerts = async (
+  options?: RequestInit,
+): Promise<AlertsResponse> => {
+  return customFetch<AlertsResponse>(getGetTransportAlertsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTransportAlertsQueryKey = () => {
+  return [`/api/transport/alerts`] as const;
+};
+
+export const getGetTransportAlertsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTransportAlerts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTransportAlerts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTransportAlertsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTransportAlerts>>
+  > = ({ signal }) => getTransportAlerts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTransportAlerts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTransportAlertsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTransportAlerts>>
+>;
+export type GetTransportAlertsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get live NTA service alerts (disruptions, cancellations, diversions)
+ */
+
+export function useGetTransportAlerts<
+  TData = Awaited<ReturnType<typeof getTransportAlerts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTransportAlerts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTransportAlertsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

@@ -3,9 +3,10 @@ import { GoogleMap, useJsApiLoader, MarkerF, TrafficLayer, InfoWindowF, Polyline
 import { mapDarkStyle } from "@/lib/utils";
 import { Loader2, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useGetLiveVehicles } from "@workspace/api-client-react";
+import { useGetLiveVehicles, useGetTransportAlerts } from "@workspace/api-client-react";
 import type { BusResponse, LuasResponse, DartResponse, EventsResponse } from "@workspace/api-client-react";
 import { DirectionsPanel, type RouteOverlay } from "./DirectionsPanel";
+import { AlertsPanel } from "./AlertsPanel";
 
 interface DublinMapProps {
   apiKey: string;
@@ -50,7 +51,11 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
   const [routeOverlay, setRouteOverlay] = useState<RouteOverlay | null>(null);
 
   const { data: vehiclesData } = useGetLiveVehicles({
-    query: { refetchInterval: 15000, enabled: isLoaded && showVehicles },
+    query: { refetchInterval: 60000, enabled: isLoaded && showVehicles },
+  });
+
+  const { data: alertsData, isLoading: alertsLoading } = useGetTransportAlerts({
+    query: { refetchInterval: 90000, enabled: isLoaded },
   });
 
   const onLoad = useCallback((map: google.maps.Map) => setMap(map), []);
@@ -302,6 +307,9 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData }: D
           🚌 {vehiclesData.vehicles.length} live vehicles
         </div>
       )}
+
+      {/* Live Service Alerts */}
+      <AlertsPanel data={alertsData} isLoading={alertsLoading} />
     </div>
   );
 }

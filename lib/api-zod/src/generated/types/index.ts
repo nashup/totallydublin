@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./alertsResponse";
 export * from "./appConfig";
 export * from "./busArrival";
 export * from "./busResponse";
@@ -24,6 +25,8 @@ export * from "./luasForecast";
 export * from "./luasResponse";
 export * from "./luasStation";
 export * from "./luasStationLine";
+export * from "./ntaAlert";
+export * from "./ntaInformedEntity";
 export * from "./trafficIncident";
 export * from "./trafficIncidentSeverity";
 export * from "./trafficResponse";

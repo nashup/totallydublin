@@ -177,6 +177,30 @@ export const GetLiveVehiclesResponse = zod.object({
 });
 
 /**
+ * @summary Get live NTA service alerts (disruptions, cancellations, diversions)
+ */
+export const GetTransportAlertsResponse = zod.object({
+  alerts: zod.array(
+    zod.object({
+      id: zod.string(),
+      effect: zod.string(),
+      cause: zod.string(),
+      headerText: zod.string(),
+      descriptionText: zod.string().optional(),
+      informedEntities: zod.array(
+        zod.object({
+          routeId: zod.string().optional(),
+          stopId: zod.string().optional(),
+          agencyId: zod.string().optional(),
+        }),
+      ),
+    }),
+  ),
+  lastUpdated: zod.string(),
+  cached: zod.boolean(),
+});
+
+/**
  * @summary Get traffic disruptions and incidents in Dublin
  */
 export const GetTrafficIncidentsResponse = zod.object({
