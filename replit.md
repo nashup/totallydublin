@@ -94,3 +94,27 @@ Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHea
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+
+### `artifacts/totally-dublin` (`@workspace/totally-dublin`)
+
+Mobile-first app-style Dublin city dashboard. Uses React + Vite + Tailwind CSS with a teal/dark-navy color scheme.
+
+**UI Architecture:**
+- `MobileShell` — max-430px centered container with `BottomNav` (Home, Search, Map, Alerts, More)
+- `SplashScreen` — branded loading screen shown for 2.5s on first load
+- `HomeScreen` — greeting header, Weather Impact card (live data), Transport Reliability card (live data), Air Quality card (static), Nearby Parking card (static)
+- `CommuteAdvisor` — `/commute-advisor` route with input form (origin/destination/time) and best commute preview
+- `CommuteResults` — `/commute-advisor/results` route with route details, transport conditions, weather impact
+- `MapPage` — `/map` route wrapping the existing `DublinMap` component
+- Placeholder pages for Search, Alerts, More tabs
+
+**Key files:**
+- `src/App.tsx` — routing with wouter, splash → mobile shell transition
+- `src/components/MobileShell.tsx` — mobile container + bottom nav
+- `src/components/BottomNav.tsx` — sticky bottom navigation bar
+- `src/components/SplashScreen.tsx` — branded splash/loading screen
+- `src/pages/HomeScreen.tsx` — home screen with widget cards
+- `src/pages/CommuteAdvisor.tsx` — commute input page (mock data)
+- `src/pages/CommuteResults.tsx` — commute results page (mock data)
+- `src/pages/MapPage.tsx` — map view wrapper
+- `src/pages/PlaceholderPage.tsx` — placeholder for Search/Alerts/More

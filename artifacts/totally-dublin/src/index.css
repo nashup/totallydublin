@@ -78,7 +78,8 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased overflow-hidden selection:bg-primary/30;
+    @apply bg-[#0a1220] text-foreground font-sans antialiased selection:bg-primary/30;
+    overflow: hidden;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
@@ -105,6 +106,14 @@
 /* Glassmorphism utilities */
 .glass-panel {
   @apply bg-card/80 backdrop-blur-xl border border-white/5 shadow-2xl;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Google Places Autocomplete dark theme */
