@@ -254,9 +254,43 @@ export function DublinMap({ busData, luasData, dartData, eventsData, initialFrom
               )}
               {activeMarker.type === "event" && (
                 <>
-                  <h3 className="font-bold text-sm mb-1 leading-tight">{activeMarker.data.name}</h3>
-                  <p className="text-xs text-gray-600 mb-1">{activeMarker.data.venue}</p>
-                  <p className="text-xs font-semibold text-purple-600">{activeMarker.data.time}</p>
+                  <h3 style={{ fontWeight: 700, fontSize: 13, marginBottom: 4, lineHeight: 1.3 }}>{activeMarker.data.name}</h3>
+                  <p style={{ fontSize: 11, color: "#666", marginBottom: 2 }}>{activeMarker.data.venue}</p>
+                  <p style={{ fontSize: 11, color: "#7c3aed", fontWeight: 600, marginBottom: 2 }}>
+                    {activeMarker.data.date} · {activeMarker.data.time}
+                  </p>
+                  {activeMarker.data.price && (
+                    <p style={{ fontSize: 11, color: activeMarker.data.price === "Free" ? "#059669" : "#374151", fontWeight: activeMarker.data.price === "Free" ? 700 : 400, marginBottom: 4 }}>
+                      {activeMarker.data.price}
+                    </p>
+                  )}
+                  {activeMarker.data.url && (
+                    <a
+                      href={activeMarker.data.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: "block",
+                        marginTop: 6,
+                        padding: "5px 10px",
+                        background: "#7c3aed",
+                        color: "#fff",
+                        borderRadius: 8,
+                        textAlign: "center",
+                        fontSize: 11,
+                        fontWeight: 700,
+                        textDecoration: "none",
+                      }}
+                    >
+                      View Event →
+                    </a>
+                  )}
+                  {activeMarker.data.url?.includes("meetup.com") && (
+                    <p style={{ fontSize: 9, color: "#999", textAlign: "center", marginTop: 3 }}>via Meetup</p>
+                  )}
+                  {activeMarker.data.url?.includes("eventbrite") && (
+                    <p style={{ fontSize: 9, color: "#999", textAlign: "center", marginTop: 3 }}>via Eventbrite</p>
+                  )}
                 </>
               )}
             </div>

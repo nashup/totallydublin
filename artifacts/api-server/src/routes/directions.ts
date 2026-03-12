@@ -30,6 +30,7 @@ router.get("/directions/route", async (req, res) => {
       mode: gmMode.toLowerCase(),
       region: "IE",
       language: "en",
+      alternatives: "true",
       key: apiKey,
     });
 
