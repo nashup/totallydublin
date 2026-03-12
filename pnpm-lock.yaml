@@ -156,6 +156,10 @@ overrides:
 importers:
 
   .:
+    dependencies:
+      '@replit/connectors-sdk':
+        specifier: ^0.2.0
+        version: 0.2.0
     devDependencies:
       prettier:
         specifier: ^3.8.1
@@ -1544,6 +1548,9 @@ packages:
 
   '@react-google-maps/marker-clusterer@2.20.0':
     resolution: {integrity: sha512-tieX9Va5w1yP88vMgfH1pHTacDQ9TgDTjox3tLlisKDXRQWdjw+QeVVghhf5XqqIxXHgPdcGwBvKY6UP+SIvLw==}
+
+  '@replit/connectors-sdk@0.2.0':
+    resolution: {integrity: sha512-hXcrKjTfc+/v0e4Uxo7VLuajyAx/C8xVriRhP/lw/XmeoyRWmHedBhMOApchWLHAQb+UPhDbulpAti1OgGbtxg==}
 
   '@replit/vite-plugin-cartographer@0.5.0':
     resolution: {integrity: sha512-U1LKR78LU0F/nQFRVzaFSH2tX189oFUNsut25KQh24bFN0N9OJEkrCMiJfMBtLXGabjUX4aw2OWJ0u8TjBlxkg==}
@@ -4457,6 +4464,8 @@ snapshots:
   '@react-google-maps/infobox@2.20.0': {}
 
   '@react-google-maps/marker-clusterer@2.20.0': {}
+
+  '@replit/connectors-sdk@0.2.0': {}
 
   '@replit/vite-plugin-cartographer@0.5.0':
     dependencies:
