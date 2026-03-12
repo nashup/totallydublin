@@ -1,26 +1,26 @@
 import { useState, useCallback, useMemo } from "react";
-import { GoogleMap, useJsApiLoader, MarkerF, TrafficLayer, InfoWindowF, Polyline } from "@react-google-maps/api";
+import { GoogleMap, MarkerF, TrafficLayer, InfoWindowF, Polyline } from "@react-google-maps/api";
 import { mapDarkStyle } from "@/lib/utils";
-import { Loader2, Layers } from "lucide-react";
+import { Loader2, Layers, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGetLiveVehicles, useGetTransportAlerts } from "@workspace/api-client-react";
 import type { BusResponse, LuasResponse, DartResponse, EventsResponse } from "@workspace/api-client-react";
 import { DirectionsPanel, type RouteOverlay } from "./DirectionsPanel";
 import { AlertsPanel } from "./AlertsPanel";
+import { useGoogleMaps } from "@/context/GoogleMapsProvider";
 
 interface DublinMapProps {
-  apiKey: string;
   busData?: BusResponse;
   luasData?: LuasResponse;
   dartData?: DartResponse;
   eventsData?: EventsResponse;
   initialFrom?: string;
   initialTo?: string;
+  onBack?: () => void;
 }
 
 const mapContainerStyle = { width: "100%", height: "100%" };
 const center = { lat: 53.3498, lng: -6.2603 };
-const LIBRARIES: ("places")[] = ["places"];
 const mapOptions = {
   styles: mapDarkStyle,
   disableDefaultUI: true,
@@ -37,18 +37,15 @@ function makePinSvg(color: string) {
   return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='${color}' stroke='#171926' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z'/><circle cx='12' cy='10' r='3' fill='#171926'/></svg>`)}`;
 }
 
-export function DublinMap({ apiKey, busData, luasData, dartData, eventsData, initialFrom, initialTo }: DublinMapProps) {
-  const { isLoaded, loadError } = useJsApiLoader({
-    id: "google-map-script",
-    googleMapsApiKey: apiKey,
-    libraries: LIBRARIES,
-  });
+export function DublinMap({ busData, luasData, dartData, eventsData, initialFrom, initialTo, onBack }: DublinMapProps) {
+  const { isLoaded } = useGoogleMaps();
 
   const [, setMap] = useState<google.maps.Map | null>(null);
   const [showTraffic, setShowTraffic] = useState(true);
   const [showTransit, setShowTransit] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
   const [showVehicles, setShowVehicles] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [activeMarker, setActiveMarker] = useState<{ type: string; id: string; data: any } | null>(null);
   const [routeOverlay, setRouteOverlay] = useState<RouteOverlay | null>(null);
 
@@ -74,15 +71,6 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData, ini
     return busSvgs[rounded] ?? makeBusSvg(0);
   }, [busSvgs]);
 
-  if (loadError) {
-    return (
-      <div className="w-full h-full flex flex-col items-center justify-center bg-card text-destructive p-6 text-center">
-        <p className="font-bold text-lg mb-2">Failed to load Google Maps</p>
-        <p className="text-sm opacity-80">Check your API key and network connection.</p>
-      </div>
-    );
-  }
-
   if (!isLoaded) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-background">
@@ -100,7 +88,7 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData, ini
         options={mapOptions}
         onLoad={onLoad}
         onUnmount={onUnmount}
-        onClick={() => setActiveMarker(null)}
+        onClick={() => { setActiveMarker(null); setLayersOpen(false); }}
       >
         {showTraffic && <TrafficLayer />}
 
@@ -276,37 +264,56 @@ export function DublinMap({ apiKey, busData, luasData, dartData, eventsData, ini
         )}
       </GoogleMap>
 
-      {/* Directions Panel overlay */}
-      <DirectionsPanel onRoute={setRouteOverlay} initialFrom={initialFrom} initialTo={initialTo} />
+      {/* Directions Panel overlay — takes full width minus small margins */}
+      <DirectionsPanel
+        onRoute={setRouteOverlay}
+        initialFrom={initialFrom}
+        initialTo={initialTo}
+        onBack={onBack}
+      />
 
-      {/* Floating Map Controls */}
-      <div className="absolute top-6 right-6 z-10 glass-panel rounded-2xl p-2 flex flex-col gap-2">
-        <div className="px-3 py-2 border-b border-white/5 flex items-center justify-center mb-1">
-          <Layers className="w-5 h-5 text-primary" />
-        </div>
-        {[
-          { label: "Traffic", state: showTraffic, set: setShowTraffic },
-          { label: "Transit", state: showTransit, set: setShowTransit },
-          { label: "Events", state: showEvents, set: setShowEvents },
-          { label: "Live Buses", state: showVehicles, set: setShowVehicles },
-        ].map(({ label, state, set }) => (
-          <button
-            key={label}
-            onClick={() => set(!state)}
-            className={cn(
-              "px-4 py-2 text-xs font-bold rounded-xl transition-all duration-200",
-              state ? "bg-primary text-white" : "bg-black/20 text-muted-foreground hover:bg-black/40"
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      {/* Floating Layer Controls — collapsible, bottom-right to avoid overlap */}
+      <div className="absolute bottom-16 right-4 z-10 flex flex-col items-end gap-2">
+        {/* Toggle button */}
+        <button
+          onClick={() => setLayersOpen((v) => !v)}
+          className={cn(
+            "w-10 h-10 rounded-2xl flex items-center justify-center shadow-lg transition-all",
+            layersOpen ? "bg-primary text-white" : "glass-panel text-primary hover:bg-primary/10"
+          )}
+          title="Map layers"
+        >
+          {layersOpen ? <X className="w-4 h-4" /> : <Layers className="w-5 h-5" />}
+        </button>
+
+        {/* Layer buttons — slide in when open */}
+        {layersOpen && (
+          <div className="glass-panel rounded-2xl p-2 flex flex-col gap-1.5 shadow-xl">
+            {[
+              { label: "Traffic", state: showTraffic, set: setShowTraffic },
+              { label: "Transit", state: showTransit, set: setShowTransit },
+              { label: "Events", state: showEvents, set: setShowEvents },
+              { label: "Live Buses", state: showVehicles, set: setShowVehicles },
+            ].map(({ label, state, set }) => (
+              <button
+                key={label}
+                onClick={() => set(!state)}
+                className={cn(
+                  "px-4 py-2 text-xs font-bold rounded-xl transition-all duration-200 whitespace-nowrap",
+                  state ? "bg-primary text-white" : "bg-black/20 text-muted-foreground hover:bg-black/40"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Vehicle count badge */}
       {showVehicles && vehiclesData && (
-        <div className="absolute bottom-6 right-6 z-10 bg-primary/90 text-white text-xs font-bold px-3 py-1.5 rounded-full backdrop-blur-sm">
-          🚌 {vehiclesData.vehicles.length} live vehicles
+        <div className="absolute bottom-5 right-16 z-10 bg-primary/90 text-white text-xs font-bold px-3 py-1.5 rounded-full backdrop-blur-sm">
+          🚌 {vehiclesData.vehicles.length} live
         </div>
       )}
 

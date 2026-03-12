@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Navigation, X, Car, Bike, Footprints, Train, ArrowUpDown, Loader2 } from "lucide-react";
+import { Navigation, X, Car, Bike, Footprints, Train, ArrowUpDown, Loader2, ChevronLeft, LocateFixed } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type TravelMode = "DRIVING" | "BICYCLING" | "WALKING" | "TRANSIT";
@@ -14,6 +14,7 @@ interface DirectionsPanelProps {
   onRoute: (route: RouteOverlay | null) => void;
   initialFrom?: string;
   initialTo?: string;
+  onBack?: () => void;
 }
 
 interface RawStep {
@@ -66,7 +67,7 @@ function modeEmoji(type: string): string {
   }
 }
 
-export function DirectionsPanel({ onRoute, initialFrom, initialTo }: DirectionsPanelProps) {
+export function DirectionsPanel({ onRoute, initialFrom, initialTo, onBack }: DirectionsPanelProps) {
   const [open, setOpen] = useState(true);
   const [from, setFrom] = useState(initialFrom ?? "");
   const [to, setTo] = useState(initialTo ?? "");
@@ -74,6 +75,7 @@ export function DirectionsPanel({ onRoute, initialFrom, initialTo }: DirectionsP
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [displayRoute, setDisplayRoute] = useState<DisplayRoute | null>(null);
+  const [locating, setLocating] = useState(false);
   const fromRef = useRef<HTMLInputElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
   const autoSearched = useRef(false);
@@ -197,11 +199,34 @@ export function DirectionsPanel({ onRoute, initialFrom, initialTo }: DirectionsP
     setTo("");
   }, [clearResults]);
 
+  const useCurrentLocation = useCallback(() => {
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by your browser.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        setFrom(`${latitude.toFixed(6)},${longitude.toFixed(6)}`);
+        if (fromRef.current) fromRef.current.value = "My Location";
+        setFrom(`${latitude.toFixed(6)},${longitude.toFixed(6)}`);
+        clearResults();
+        setLocating(false);
+      },
+      () => {
+        setError("Could not get your location. Please check permissions.");
+        setLocating(false);
+      },
+      { timeout: 8000, maximumAge: 60000 }
+    );
+  }, [clearResults]);
+
   if (!open) {
     return (
       <button
         onClick={() => { setOpen(true); setTimeout(() => fromRef.current?.focus(), 100); }}
-        className="absolute top-6 left-6 z-10 glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-2 text-sm font-bold text-primary hover:bg-primary/10 transition-all shadow-lg"
+        className="absolute top-4 left-4 z-10 glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-2 text-sm font-bold text-primary hover:bg-primary/10 transition-all shadow-lg"
       >
         <Navigation className="w-4 h-4" />
         Directions
@@ -210,12 +235,23 @@ export function DirectionsPanel({ onRoute, initialFrom, initialTo }: DirectionsP
   }
 
   return (
-    <div className="absolute top-6 left-6 z-10 glass-panel rounded-2xl w-[320px] max-h-[calc(100vh-8rem)] flex flex-col shadow-2xl overflow-hidden">
+    <div className="absolute top-4 left-4 z-10 glass-panel rounded-2xl w-[calc(100%-2rem)] max-w-[340px] max-h-[calc(100%-5rem)] flex flex-col shadow-2xl overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-        <div className="flex items-center gap-2 text-sm font-bold text-primary">
-          <Navigation className="w-4 h-4" />
-          Directions
+        <div className="flex items-center gap-2">
+          {onBack ? (
+            <button
+              onClick={onBack}
+              className="text-muted-foreground hover:text-foreground transition-colors mr-1"
+              title="Back to results"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          ) : null}
+          <div className="flex items-center gap-2 text-sm font-bold text-primary">
+            <Navigation className="w-4 h-4" />
+            Directions
+          </div>
         </div>
         <button onClick={close} className="text-muted-foreground hover:text-foreground transition-colors">
           <X className="w-4 h-4" />
@@ -224,21 +260,33 @@ export function DirectionsPanel({ onRoute, initialFrom, initialTo }: DirectionsP
 
       {/* Inputs */}
       <div className="px-4 pt-3 pb-2 space-y-2 shrink-0">
-        <div className="relative">
-          <div className="w-2.5 h-2.5 rounded-full bg-green-400 absolute left-3 top-1/2 -translate-y-1/2 z-10 shadow-sm" />
-          <input
-            ref={fromRef}
-            type="text"
-            placeholder="From — e.g. Dublin Airport"
-            value={from}
-            onChange={(e) => { setFrom(e.target.value); clearResults(); }}
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="w-full bg-white/5 border border-white/10 rounded-xl pl-8 pr-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary/60 transition-colors"
-          />
+        {/* From row */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={useCurrentLocation}
+            disabled={locating}
+            title="Use my current location"
+            className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-primary/20 text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
+          >
+            {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LocateFixed className="w-3.5 h-3.5" />}
+          </button>
+          <div className="relative flex-1">
+            <div className="w-2.5 h-2.5 rounded-full bg-green-400 absolute left-3 top-1/2 -translate-y-1/2 z-10 shadow-sm" />
+            <input
+              ref={fromRef}
+              type="text"
+              placeholder="From — e.g. Dublin Airport"
+              value={from}
+              onChange={(e) => { setFrom(e.target.value); clearResults(); }}
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              className="w-full bg-white/5 border border-white/10 rounded-xl pl-8 pr-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary/60 transition-colors"
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button onClick={swap} title="Swap" className="ml-1 text-muted-foreground hover:text-primary transition-colors">
+        {/* Swap + To row */}
+        <div className="flex items-center gap-1.5">
+          <button onClick={swap} title="Swap" className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-primary transition-colors">
             <ArrowUpDown className="w-3.5 h-3.5" />
           </button>
           <div className="relative flex-1">

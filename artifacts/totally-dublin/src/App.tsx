@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SplashScreen } from "@/components/SplashScreen";
 import { MobileShell } from "@/components/MobileShell";
+import { GoogleMapsProvider } from "@/context/GoogleMapsProvider";
 import HomeScreen from "@/pages/HomeScreen";
 import CommuteAdvisor from "@/pages/CommuteAdvisor";
 import CommuteResults from "@/pages/CommuteResults";
@@ -48,13 +49,15 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          {showSplash ? (
-            <SplashScreen onFinished={handleSplashFinished} />
-          ) : (
-            <MobileShell>
-              <Router />
-            </MobileShell>
-          )}
+          <GoogleMapsProvider>
+            {showSplash ? (
+              <SplashScreen onFinished={handleSplashFinished} />
+            ) : (
+              <MobileShell>
+                <Router />
+              </MobileShell>
+            )}
+          </GoogleMapsProvider>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>
