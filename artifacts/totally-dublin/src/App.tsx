@@ -6,10 +6,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SplashScreen } from "@/components/SplashScreen";
 import { MobileShell } from "@/components/MobileShell";
 import { GoogleMapsProvider } from "@/context/GoogleMapsProvider";
+import { LocationProvider } from "@/context/LocationContext";
 import HomeScreen from "@/pages/HomeScreen";
 import CommuteAdvisor from "@/pages/CommuteAdvisor";
 import CommuteResults from "@/pages/CommuteResults";
 import MapPage from "@/pages/MapPage";
+import EventsPage from "@/pages/EventsPage";
 import PlaceholderPage from "@/pages/PlaceholderPage";
 import NotFound from "@/pages/not-found";
 
@@ -30,6 +32,7 @@ function Router() {
       <Route path="/commute-advisor" component={CommuteAdvisor} />
       <Route path="/commute-advisor/results" component={CommuteResults} />
       <Route path="/map" component={MapPage} />
+      <Route path="/events" component={EventsPage} />
       <Route path="/search">{() => <PlaceholderPage page="search" />}</Route>
       <Route path="/alerts">{() => <PlaceholderPage page="alerts" />}</Route>
       <Route path="/more">{() => <PlaceholderPage page="more" />}</Route>
@@ -49,15 +52,17 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <GoogleMapsProvider>
-            {showSplash ? (
-              <SplashScreen onFinished={handleSplashFinished} />
-            ) : (
-              <MobileShell>
-                <Router />
-              </MobileShell>
-            )}
-          </GoogleMapsProvider>
+          <LocationProvider>
+            <GoogleMapsProvider>
+              {showSplash ? (
+                <SplashScreen onFinished={handleSplashFinished} />
+              ) : (
+                <MobileShell>
+                  <Router />
+                </MobileShell>
+              )}
+            </GoogleMapsProvider>
+          </LocationProvider>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

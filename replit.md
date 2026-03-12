@@ -100,21 +100,29 @@ Utility scripts package. Each script is a `.ts` file in `src/` with a correspond
 Mobile-first app-style Dublin city dashboard. Uses React + Vite + Tailwind CSS with a teal/dark-navy color scheme.
 
 **UI Architecture:**
-- `MobileShell` — max-430px centered container with `BottomNav` (Home, Search, Map, Alerts, More)
+- `MobileShell` — max-430px centered container with `BottomNav` (Home, Search, Map, Events, More)
 - `SplashScreen` — branded loading screen shown for 2.5s on first load
-- `HomeScreen` — greeting header, Weather Impact card (live data), Transport Reliability card (live data), Air Quality card (static), Nearby Parking card (static)
-- `CommuteAdvisor` — `/commute-advisor` route with input form (origin/destination/time) and best commute preview
+- `HomeScreen` — location-aware dashboard with live API cards: Weather Impact (contextual travel tips), Nearest Transport (bus/LUAS/DART sorted by GPS distance), Traffic Near You (TomTom incidents within 5 km), Live Buses Nearby (NTA vehicles within 1 km), Nearby Parking (static spots ranked by GPS distance)
+- `EventsPage` — `/events` route with searchable, filterable event listing (date: Today/This Week/This Month/All, category filter, sort by distance, expand for description)
+- `CommuteAdvisor` — `/commute-advisor` route with Places Autocomplete + My Location geolocation input
 - `CommuteResults` — `/commute-advisor/results` route with route details, transport conditions, weather impact
-- `MapPage` — `/map` route wrapping the existing `DublinMap` component
-- Placeholder pages for Search, Alerts, More tabs
+- `MapPage` — `/map` route with DublinMap + DirectionsPanel, traffic/vehicle overlays, layer controls
+- Placeholder pages for Search and More tabs
+
+**Contexts:**
+- `src/context/LocationContext.tsx` — GPS geolocation context (LocationProvider + useUserLocation hook), exports `distKm()` + `fmtDist()` helpers
+- `src/context/GoogleMapsProvider.tsx` — singleton Google Maps API loader; prevents "Loader called with different options" crash
 
 **Key files:**
-- `src/App.tsx` — routing with wouter, splash → mobile shell transition
+- `src/App.tsx` — routing with wouter, LocationProvider + GoogleMapsProvider wrapping
 - `src/components/MobileShell.tsx` — mobile container + bottom nav
-- `src/components/BottomNav.tsx` — sticky bottom navigation bar
+- `src/components/BottomNav.tsx` — sticky bottom nav (Home, Search, Map, Events, More)
 - `src/components/SplashScreen.tsx` — branded splash/loading screen
-- `src/pages/HomeScreen.tsx` — home screen with widget cards
-- `src/pages/CommuteAdvisor.tsx` — commute input page (mock data)
-- `src/pages/CommuteResults.tsx` — commute results page (mock data)
+- `src/components/DublinMap.tsx` — Google Map with markers, traffic/vehicle overlays, collapsible layer controls
+- `src/components/DirectionsPanel.tsx` — directions form with Places Autocomplete, geolocation, back button
+- `src/pages/HomeScreen.tsx` — location-aware home with all live API cards
+- `src/pages/EventsPage.tsx` — events listing with date/category filters and search
+- `src/pages/CommuteAdvisor.tsx` — commute input with Places Autocomplete
+- `src/pages/CommuteResults.tsx` — commute results page
 - `src/pages/MapPage.tsx` — map view wrapper
-- `src/pages/PlaceholderPage.tsx` — placeholder for Search/Alerts/More
+- `src/pages/PlaceholderPage.tsx` — placeholder for Search/More

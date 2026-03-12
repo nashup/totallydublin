@@ -1,12 +1,12 @@
 import { useLocation } from "wouter";
-import { Home, Search, Map, Bell, MoreHorizontal } from "lucide-react";
+import { Home, Search, Map, CalendarDays, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { icon: Home, label: "Home", path: "/" },
   { icon: Search, label: "Search", path: "/search" },
   { icon: Map, label: "Map", path: "/map" },
-  { icon: Bell, label: "Alerts", path: "/alerts" },
+  { icon: CalendarDays, label: "Events", path: "/events" },
   { icon: MoreHorizontal, label: "More", path: "/more" },
 ];
 
